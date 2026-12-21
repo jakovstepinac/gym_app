@@ -27,7 +27,7 @@ export async function render(c) {
     <section class="settings glass">
       <h3>Animacije</h3>
       <p>${missing.length ? `${missing.length} tvojih vježbi nema animaciju. Izvezi popis i pošalji ga da se nacrtaju.` : 'Sve tvoje vježbe imaju animaciju.'}</p>
-      <button class="btn ghost glass press" data-export ${missing.length ? '' : 'disabled'}>Izvezi vježbe</button>
+      ${missing.length ? '<button class="btn ghost glass press" data-export>Izvezi vježbe</button>' : ''}
     </section>
     <section class="settings glass">
       <h3>Backup</h3>
@@ -40,7 +40,7 @@ export async function render(c) {
     </section>`;
 
   const msg = c.querySelector('[data-msg]');
-  c.querySelector('[data-export]').addEventListener('click', () =>
+  c.querySelector('[data-export]')?.addEventListener('click', () =>
     shareOrDownload(`gym-vjezbe-${today()}.txt`, exportUserExercises(missing), 'text/plain'));
 
   c.querySelector('[data-backup]').addEventListener('click', async () => {

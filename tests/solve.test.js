@@ -44,3 +44,46 @@ test('lerpFrame interpolates numbers and points', () => {
   assert.equal(f.t, -45);
   assert.equal(f.s, 0.5);
 });
+
+import { solveBetween, timeline } from '../js/anim/solve.js';
+import { POSES } from '../js/anim/poses.js';
+
+test('in-between poses keep bone lengths, planted limbs stay put, ends match the frames', () => {
+  const len = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  for (const [id, anim] of Object.entries(POSES)) {
+    for (let i = 0; i + 1 < anim.frames.length; i++) {
+      const a = anim.frames[i], b = anim.frames[i + 1];
+      for (const t of [0, 0.2, 0.5, 0.8, 1]) {
+        const j = solveBetween(anim, a, b, t);
+        for (const [r, m, e, A, B] of [['neck', 'rElbow', 'rHand', 14, 14], ['neck', 'lElbow', 'lHand', 14, 14], ['hip', 'rKnee', 'rFoot', 18, 18], ['hip', 'lKnee', 'lFoot', 18, 18]]) {
+          assert.ok(Math.abs(len(j[r], j[m]) - A) < 0.01, `${id} ${m} t=${t}`);
+          assert.ok(Math.abs(len(j[m], j[e]) - B) < 0.01, `${id} ${e} t=${t}`);
+        }
+        for (const [key, end] of [['lf', 'lFoot'], ['rf', 'rFoot'], ['lh', 'lHand'], ['rh', 'rHand']]) {
+          if (len(a[key], b[key]) < 0.5) assert.deepEqual(j[end].map(Math.round), solve(anim, a)[end].map(Math.round), `${id} ${end} planted`);
+        }
+      }
+      assert.deepEqual(solveBetween(anim, a, b, 1).rHand, solve(anim, b).rHand);
+    }
+  }
+});
+
+test('curl keeps the elbow still while the forearm turns', () => {
+  const anim = POSES['cable-curl'];
+  const [a, b] = anim.frames;
+  const e0 = solve(anim, a).rElbow;
+  for (const t of [0.25, 0.5, 0.75]) {
+    const e = solveBetween(anim, a, b, t).rElbow;
+    assert.ok(Math.hypot(e[0] - e0[0], e[1] - e0[1]) < 2.5, `elbow moved at t=${t}`);
+  }
+});
+
+test('timeline: lift, hold at top, slower lowering, rest', () => {
+  assert.deepEqual(timeline(2, 0), { from: 0, to: 1, t: 0 });
+  assert.equal(timeline(2, 0.4).from, 1);
+  assert.equal(timeline(2, 0.4).t, 0);
+  assert.equal(timeline(2, 0.7).to, 0);
+  assert.deepEqual(timeline(2, 0.95), { from: 0, to: 0, t: 0 });
+  const seen = new Set(Array.from({ length: 100 }, (_, i) => timeline(3, i / 100).from));
+  assert.deepEqual([...seen].sort(), [0, 1, 2]);
+});

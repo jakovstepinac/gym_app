@@ -33,6 +33,60 @@ export function solve(anim, f) {
   return j;
 }
 
+const LIMBS = [
+  ['neck', 'lElbow', 'lHand', 'lh'], ['neck', 'rElbow', 'rHand', 'rh'],
+  ['hip', 'lKnee', 'lFoot', 'lf'], ['hip', 'rKnee', 'rFoot', 'rf'],
+];
+const angle = (p, q) => Math.atan2(q[1] - p[1], q[0] - p[0]);
+const lerpAngle = (x, y, t) => { let d = y - x; d = Math.atan2(Math.sin(d), Math.cos(d)); return x + d * t; };
+const fromAngle = (p, a, len) => [p[0] + Math.cos(a) * len, p[1] + Math.sin(a) * len];
+
+/**
+ * Položaj između dva kadra kao kod pravog pokreta: zglobovi se okreću (lakat kod curla ostaje na mjestu),
+ * a ud čiji se cilj ne mijenja (stopalo na podu, šaka na ručki) ostaje točno na cilju.
+ */
+export function solveBetween(anim, a, b, t) {
+  const f = lerpFrame(a, b, t);
+  if (t <= 0) return solve(anim, a);
+  if (t >= 1) return solve(anim, b);
+  const j = solve(anim, f);
+  const ja = solve(anim, a), jb = solve(anim, b);
+  for (const [root, mid, end, key] of LIMBS) {
+    const planted = Math.hypot(a[key][0] - b[key][0], a[key][1] - b[key][1]) < 0.5;
+    if (planted) continue;
+    const a1 = lerpAngle(angle(ja[root], ja[mid]), angle(jb[root], jb[mid]), t);
+    const a2 = lerpAngle(angle(ja[mid], ja[end]), angle(jb[mid], jb[end]), t);
+    const l1 = Math.hypot(ja[mid][0] - ja[root][0], ja[mid][1] - ja[root][1]);
+    const l2 = Math.hypot(ja[end][0] - ja[mid][0], ja[end][1] - ja[mid][1]);
+    j[mid] = fromAngle(j[root], a1, l1);
+    j[end] = fromAngle(j[mid], a2, l2);
+  }
+  if (f.fa != null) { j.lToe = along(j.lFoot, f.fa, L.foot); j.rToe = along(j.rFoot, f.fa, L.foot); }
+  if (f.ha != null) { j.lFinger = along(j.lHand, f.ha, L.hand); j.rFinger = along(j.rHand, f.ha, L.hand); }
+  return j;
+}
+
+/**
+ * Vrijeme jednog ponavljanja (phase 0..1) -> { from, to, t }. Dva kadra: podizanje 40 %, kratko zadržavanje,
+ * sporije spuštanje, odmor na dnu – kao pravo ponavljanje. Više kadrova: redom naprijed pa natrag.
+ */
+export function timeline(n, phase) {
+  const smooth = x => x * x * (3 - 2 * x);
+  if (n === 2) {
+    const p = phase % 1;
+    if (p < 0.38) return { from: 0, to: 1, t: smooth(p / 0.38) };
+    if (p < 0.46) return { from: 1, to: 1, t: 0 };
+    if (p < 0.92) return { from: 1, to: 0, t: smooth((p - 0.46) / 0.46) };
+    return { from: 0, to: 0, t: 0 };
+  }
+  const order = [...Array(n).keys(), ...[...Array(n).keys()].slice(1, -1).reverse()];
+  const x = (phase % 1) * order.length;
+  const i = Math.floor(x), local = x - i;
+  const hold = 0.12; // kratko zadržavanje u svakom položaju
+  const t = local < hold ? 0 : smooth((local - hold) / (1 - hold));
+  return { from: order[i], to: order[(i + 1) % order.length], t };
+}
+
 export function lerpFrame(a, b, t) {
   const out = {};
   for (const k of Object.keys(a)) {

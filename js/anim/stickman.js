@@ -1,4 +1,4 @@
-import { solve, lerpFrame, pointOf } from './solve.js';
+import { solve, solveBetween, timeline, lerpFrame, pointOf } from './solve.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const BONES = [
@@ -90,8 +90,9 @@ function setup(svg, anim) {
   svg.insertBefore(head, bones.find(x => x.a === 'hip' && x.b === 'rKnee').l);
   parts.filter(p => p.front).forEach(p => svg.append(p.node));
 
-  return f => {
-    const j = solve(anim, f);
+  return (f, to, t) => {
+    const j = to ? solveBetween(anim, f, to, t) : solve(anim, f);
+    if (to) f = lerpFrame(f, to, t);
     for (const { a, b, l } of bones) {
       if (j[a] && j[b]) { setLine(l, j[a], j[b]); l.style.display = ''; } else l.style.display = 'none';
     }
@@ -104,21 +105,23 @@ export function drawStickman(svg, anim, frameIndex = 0) {
   setup(svg, anim)(anim.frames[frameIndex]);
 }
 
-const ease = t => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+/** Crtež u trenutku phase (0..1) jednog ponavljanja – za pregled i testove. */
+export function drawStickmanAt(svg, anim, phase) {
+  const { from, to, t } = timeline(anim.frames.length, phase);
+  setup(svg, anim)(anim.frames[from], anim.frames[to], t);
+}
 
-/** Animira naprijed-natrag kroz frames. Vraća stop funkciju. */
-export function animateStickman(svg, anim, durationMs = 2400) {
+/** Animira ponavljanja u petlji. Vraća stop funkciju. */
+export function animateStickman(svg, anim, durationMs = 2600) {
   const draw = setup(svg, anim);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { draw(anim.frames[0]); return () => {}; }
-  const frames = [...anim.frames, ...anim.frames.slice(1, -1).reverse()];
-  const total = durationMs * (anim.frames.length > 2 ? 2 : 1);
-  const seg = total / frames.length;
+  const n = anim.frames.length;
+  const total = durationMs * (n > 2 ? n - 1 : 1);
   let raf, start;
   const tick = now => {
     start ??= now;
-    const t = ((now - start) % total) / seg;
-    const i = Math.floor(t);
-    draw(lerpFrame(frames[i], frames[(i + 1) % frames.length], ease(t - i)));
+    const { from, to, t } = timeline(n, ((now - start) % total) / total);
+    draw(anim.frames[from], anim.frames[to], t);
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);

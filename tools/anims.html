@@ -18,10 +18,30 @@
   <script type="module">
     import { BUILTIN_EXERCISES } from '../js/data/builtin-exercises.js';
     import { POSES } from '../js/anim/poses.js';
-    import { animateStickman, drawStickman } from '../js/anim/stickman.js';
-    const frame = new URLSearchParams(location.search).get('f');
+    import { animateStickman, drawStickman, drawStickmanAt } from '../js/anim/stickman.js';
+    const q = new URLSearchParams(location.search);
+    const frame = q.get('f');
     const wrap = document.querySelector('.wrap');
-    for (const e of BUILTIN_EXERCISES) {
+    // ?strip = svaka vježba u jednom redu, 6 trenutaka kroz pokret (od, do = dio popisa)
+    if (q.has('strip')) {
+      wrap.style.cssText = 'display:block';
+      const list = BUILTIN_EXERCISES.slice(Number(q.get('from') ?? 0), Number(q.get('to') ?? 99));
+      for (const e of list) {
+        const anim = POSES[e.animation];
+        const n = anim.frames.length;
+        const phases = n === 2 ? [0, 0.08, 0.15, 0.22, 0.3, 0.38] : [0, 0.1, 0.2, 0.3, 0.4, 0.5];
+        const row = document.createElement('div');
+        row.style.cssText = 'display:grid;grid-template-columns:110px repeat(6,1fr);gap:4px;align-items:center;margin-bottom:4px';
+        row.append(Object.assign(document.createElement('div'), { textContent: e.name, style: 'font-size:12px;color:#ccc' }));
+        for (const p of phases) {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.style.cssText = 'background:#111;border-radius:8px';
+          row.append(svg);
+          drawStickmanAt(svg, anim, p);
+        }
+        wrap.append(row);
+      }
+    } else for (const e of BUILTIN_EXERCISES) {
       const fig = document.createElement('figure');
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       fig.append(svg, Object.assign(document.createElement('figcaption'), { textContent: e.name }));

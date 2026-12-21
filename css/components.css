@@ -2,7 +2,7 @@
 html, body { height: 100%; overflow: hidden; }
 :root { --safe-t: env(safe-area-inset-top, 0px); --top-h: calc(var(--safe-t) + 74px); }
 
-.topbar { position: fixed; z-index: 15; top: 0; left: 0; right: 0; height: var(--top-h); display: flex; align-items: center; justify-content: space-between; padding: var(--safe-t) 20px 0; background: linear-gradient(to bottom, rgba(6,3,3,.96) 60%, rgba(6,3,3,0)); pointer-events: none; }
+.topbar { position: fixed; z-index: 15; top: 0; left: 0; right: 0; height: var(--top-h); display: flex; align-items: center; justify-content: space-between; padding: var(--safe-t) 20px 0; background: linear-gradient(to bottom, #060303 0%, #060303 62%, rgba(6,3,3,.8) 80%, rgba(6,3,3,0)); pointer-events: none; }
 .topbar > * { pointer-events: auto; }
 .topbar h1 { position: relative; margin: 0; height: 40px; flex: 1; font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
 .topbar h1 span { position: absolute; left: 0; top: 0; white-space: nowrap; }
@@ -115,6 +115,7 @@ body.screen-open #pager { transform: translateX(-22%); }
 .sheet-backdrop.closing { animation: fade-out .25s var(--ease) forwards; }
 .sheet { position: fixed; z-index: 51; left: 8px; right: 8px; bottom: calc(var(--safe-b) + 8px); border-radius: 32px; padding: 10px 20px 20px; background: linear-gradient(160deg, rgba(255,255,255,.10), rgba(255,255,255,.02) 45%), var(--glass-bg-strong); animation: sheet-in .45s var(--spring); touch-action: none; }
 .sheet.closing { animation: sheet-out .25s var(--ease) forwards; }
+.closing { pointer-events: none; } /* dodir za vrijeme zatvaranja ne pogađa ono što nestaje */
 @keyframes sheet-in { from { transform: translateY(110%); } }
 @keyframes sheet-out { to { transform: translateY(110%); } }
 .grabber { width: 40px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.25); margin: 0 auto 14px; }
@@ -267,5 +268,5 @@ button.pick { text-align: left; width: 100%; }
 @keyframes toast-up { from { transform: translate(-50%, 30px); opacity: 0; } }
 
 /* --- prazna stanja --- */
-.empty-state { margin-top: 40px; padding: 30px 22px; border-radius: var(--radius); text-align: center; color: var(--muted); }
+.empty-state { margin-top: 14px; padding: 30px 22px; border-radius: var(--radius); text-align: center; color: var(--muted); }
 .empty-state strong { display: block; color: var(--text); font-size: 18px; margin-bottom: 6px; }

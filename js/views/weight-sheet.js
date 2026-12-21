@@ -19,9 +19,9 @@ export async function openWeightSheet(exercise) {
     box.innerHTML = `
       <h3>${escapeHtml(exercise.name)}</h3>
       <div class="kg-editor">
-        <button class="glass press" data-d="-2.5">−2.5</button>
+        <button class="glass press" data-d="-2.5" aria-label="Manje 2,5 kg">−2,5</button>
         <input class="kg-input glass" inputmode="decimal" autocomplete="off" value="${start ?? ''}" placeholder="0">
-        <button class="glass press" data-d="2.5">+2.5</button>
+        <button class="glass press" data-d="2.5" aria-label="Više 2,5 kg">+2,5</button>
       </div>
       <div class="unit">kg</div>
       <div class="error"></div>

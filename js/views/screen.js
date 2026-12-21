@@ -31,6 +31,7 @@ export function openScreen() {
     open.splice(open.indexOf(entry), 1);
     if (!open.length) document.body.classList.remove('screen-open');
     closers.forEach(fn => fn());
+    el.classList.add('closing');
     if (!reducedMotion()) {
       await el.animate([{ transform: 'none' }, { transform: 'translateX(100%)' }], { duration: 280, easing: OUT, fill: 'forwards' })
         .finished.catch(() => {});

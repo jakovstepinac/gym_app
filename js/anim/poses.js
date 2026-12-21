@@ -22,7 +22,6 @@ const same = (f, changes) => ({ ...f, ...changes });
 const squatStand = { hip: [50, 58], t: -90, lh: [55, 34.5], rh: [56, 34.5], lf: [48, 92], rf: [51, 92] };
 
 const legExtA = { hip: [40, 62], t: -102, lh: [43, 64], rh: [44, 64], lf: [57, 80], rf: [58, 80], s: 0 };
-const lyingA = { hip: [44, 62], t: -4, lh: [89, 72], rh: [90, 72], lf: [8, 63], rf: [9, 63] };
 const seatedCurlA = { hip: [38, 62], t: -98, lh: [48, 60], rh: [49, 60], lf: [73, 60], rf: [74, 60], s: 0 };
 const hipMachine = [
   rect(36, 60, 28, 4), rect(40, 24, 20, 34), line(50, 64, 50, 94), line(32, 94, 68, 94),
@@ -88,12 +87,6 @@ export const POSES = {
     machine: [...seat(28, 64, 28), padLine(32, 62, 26, 32), line(20, 20, 20, 94), line(20, 20, 30, 20), circ(58, 62, 2.6)],
     parts: [stack(5, 44, 10, 48, 14), { type: 'lever', pivot: [58, 62], to: 'rFoot', pad: true, front: true }],
     frames: [legExtA, same(legExtA, { lf: [75, 58], rf: [76, 58], s: 1 })],
-  },
-  'zadnja-loza': {
-    bend: { ...SIDE, la: -1, ra: -1 },
-    machine: [rect(14, 66, 70, 4), line(22, 70, 22, 94), line(74, 70, 74, 94), line(14, 94, 84, 94), line(84, 70, 92, 70, 'thin'), circ(90, 72, 2)],
-    parts: [{ type: 'lever', pivot: [26, 60], to: 'rFoot', pad: true, front: true }],
-    frames: [lyingA, same(lyingA, { lf: [33, 45], rf: [34, 45] })],
   },
   'leg-curl': {
     bend: SIDE,
@@ -184,7 +177,7 @@ export const POSES = {
     bend: SIDE,
     machine: [...tower(12), circ(26, 50, 2.2)],
     parts: [stack(13, 36, 10, 56, 10), { type: 'cable', from: [26, 50], to: ['rHand'] }, { type: 'grip', at: ['rHand'], front: true }],
-    frames: [overheadA, same(overheadA, { lh: [86, 22], rh: [87, 22], s: 1 })],
+    frames: [overheadA, same(overheadA, { lh: [80, 17], rh: [81, 17], s: 1 })],
   },
   'jednorucni-pushdown': {
     bend: SIDE,

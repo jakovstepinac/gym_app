@@ -151,7 +151,7 @@ function suppressClick() {
 }
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && document.querySelector('.sheet, .screen, .viewer, .dialog-wrap')) history.back();
+  if (e.key === 'Escape' && document.querySelector(':is(.sheet, .screen, .viewer, .dialog-wrap):not(.closing)')) history.back();
 });
 
 // Neuspjelo spremanje (npr. puna memorija) ne smije proći tiho.
