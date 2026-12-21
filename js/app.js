@@ -5,7 +5,7 @@ import * as settingsView from './views/settings.js';
 import { dropDetail, isDetailOpen } from './views/exercise-detail.js';
 import { closeAllSheets } from './views/sheet.js';
 import { backStack } from './back.js';
-import { slideSwap, springBack } from './motion.js';
+import { slideSwap, springBack, haptic } from './motion.js';
 
 const view = document.getElementById('view');
 const title = document.getElementById('title');
@@ -32,8 +32,10 @@ function moveIndicator(pos, animate = true) {
   if (pos >= 0) indicator.style.transform = `translateX(${pos * 100}%)`;
 }
 
-// Tabovi Trening/Progress/Postavke: back gumb vraća na Vježbe, tek onda izlazi iz aplikacije.
+// Tabovi Trening/Progress: back gumb vraća na Vježbe, tek onda izlazi iz aplikacije.
 let tabRelease = null;
+let settingsRelease = null, returnTo = 'exercises';
+const scrollPos = {};
 let busy = false;
 
 /** opts.fromBack: pozvano back gumbom; opts.dragged: koliko je prst već povukao sadržaj (px). */
@@ -44,23 +46,40 @@ export async function navigate(tab, opts = {}) {
   const { fromBack = false, dragged = 0 } = opts;
   if (tab === current) return;
   busy = true;
+  const prev = current;
   const from = TABS.indexOf(current), to = TABS.indexOf(tab);
   const first = current === null;
   const dir = from === -1 ? 1 : (to === -1 ? 1 : Math.sign(to - from) || 1);
   current = tab;
 
+  if (!first && !isDetailOpen()) scrollPos[TABS.includes(prev) ? prev : '_'] = window.scrollY;
   dropDetail();
+  workoutView.cleanup();
   closeAllSheets();
   progressView.cleanup();
-  if (tab === 'exercises') { if (!fromBack) tabRelease?.(); tabRelease = null; }
-  else if (!tabRelease) tabRelease = backStack.push(() => { tabRelease = null; navigate('exercises', { fromBack: true }); });
 
+  // Postavke: back vraća na tab s kojeg si došao.
+  if (prev === 'settings') { if (!fromBack) settingsRelease?.(); settingsRelease = null; }
+  if (tab === 'settings') {
+    returnTo = TABS.includes(prev) ? prev : 'exercises';
+    settingsRelease = backStack.push(() => { settingsRelease = null; navigate(returnTo, { fromBack: true }); });
+  } else if (tab === 'exercises') {
+    if (!fromBack) tabRelease?.();
+    tabRelease = null;
+  } else if (!tabRelease) {
+    tabRelease = backStack.push(() => { tabRelease = null; navigate('exercises', { fromBack: true }); });
+  }
+
+  document.body.dataset.tab = tab;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   moveIndicator(to);
+  if (!first) haptic();
   const update = async () => {
     title.textContent = TITLES[tab];
     window.scrollTo(0, 0);
     await VIEWS[tab].render(view);
+    // native aplikacije pamte dokle si skrolao na svakom tabu
+    if (scrollPos[tab]) window.scrollTo(0, scrollPos[tab]);
   };
   try {
     if (first) await update(); else await slideSwap(view, dir, update, dragged);
@@ -76,7 +95,14 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
   if (b.dataset.tab === current && isDetailOpen()) { navigateHome(); return; }
   navigate(b.dataset.tab);
 }));
-document.getElementById('settings-btn').addEventListener('click', () => navigate('settings'));
+// Bez izbornika "kopiraj/spremi sliku" na dugi pritisak (osim u poljima za unos).
+document.addEventListener('contextmenu', e => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
+
+// U Postavkama isti gumb postaje "natrag".
+document.getElementById('settings-btn').addEventListener('click', () => {
+  if (current === 'settings') navigate(returnTo);
+  else navigate('settings');
+});
 
 /** Ponovni dodir taba Vježbe dok je otvorena vježba – natrag na mrežu. */
 function navigateHome() {

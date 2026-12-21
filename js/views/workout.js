@@ -5,6 +5,8 @@ import { formatSets, planEntries, entryFor, cleanEntries } from '../logic/workou
 import { getExercises } from './exercises.js';
 import { getWeights, escapeHtml } from './weight-sheet.js';
 import { openSheet } from './sheet.js';
+import { backStack } from '../back.js';
+import { haptic } from '../motion.js';
 
 const LABELS = { push: 'PUSH', pull: 'PULL', legs: 'LEGS' };
 const KEY = 'activeWorkout';
@@ -22,6 +24,7 @@ export async function render(c) {
   container = c;
   const active = loadActive();
   if (active) return renderActive(c, active);
+  cleanup();
   const workouts = (await db.getAll('workouts')).sort((a, b) => b.date.localeCompare(a.date));
   c.innerHTML = `
     <div class="start-days">
@@ -82,10 +85,31 @@ function pickExtra(all, exclude) {
 
 const doneSets = e => e.sets.filter(s => parseInt(s.reps, 10) > 0).length;
 
+// Otvorena vježba ima svoj zapis za back gumb: back je zatvori, a ti ostaješ u treningu.
+let entryRelease = null;
+function syncBack(active) {
+  if (active.open != null && !entryRelease) {
+    entryRelease = backStack.push(() => {
+      entryRelease = null;
+      const a = loadActive();
+      if (!a || !container?.isConnected) return;
+      a.open = null;
+      saveActive(a);
+      renderActive(container, a);
+    });
+  } else if (active.open == null && entryRelease) {
+    entryRelease();
+    entryRelease = null;
+  }
+}
+/** Pri odlasku s taba Trening makni zapis otvorene vježbe iz povijesti. */
+export function cleanup() { entryRelease?.(); entryRelease = null; }
+
 async function openEntry(active, ei) {
   const e = active.entries[ei];
   if (active.open === ei) { active.open = null; return; }
   active.open = ei;
+  haptic();
   if (!e.sets.length) {
     const kg = currentKg(await getWeights(e.exerciseId));
     e.sets.push({ reps: '', kg: kg == null ? '' : String(kg) });
@@ -93,6 +117,7 @@ async function openEntry(active, ei) {
 }
 
 function renderActive(c, active) {
+  syncBack(active);
   const done = active.entries.filter(doneSets).length;
   let lastGroup;
   c.innerHTML = `
@@ -146,6 +171,7 @@ function renderActive(c, active) {
     // osvježi samo oznaku gotovo/broj serija u zaglavlju, bez ponovnog crtanja (tipkovnica ostaje otvorena)
     const e = active.entries[inp.dataset.e], n = doneSets(e);
     const sec = inp.closest('.entry');
+    if (n > 0 && !sec.classList.contains('done')) haptic(12);
     sec.classList.toggle('done', n > 0);
     sec.querySelector('.entry-check').textContent = n ? '✓' : '';
     sec.querySelector('.entry-name small').textContent = n ? `${n} ${n === 1 ? 'serija' : 'serije'}` : (e.last ? `Zadnje: ${e.last}` : 'Prvi put');
@@ -181,6 +207,7 @@ function renderActive(c, active) {
     // Namjerno ne dira težine vježbi – njih mijenja samo korisnik.
     await db.put('workouts', { id: active.id, date: active.date, day: active.day, entries });
     localStorage.removeItem(KEY);
+    haptic([12, 60, 18]);
     render(c);
   });
 }

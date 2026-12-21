@@ -2,6 +2,11 @@
 .topbar { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 18px) 20px 10px; }
 .topbar h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
 .icon-btn { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; }
+/* gumb postavki: zupčanik se okrene i pretvori u strelicu natrag kad si u Postavkama */
+#settings-btn svg { grid-area: 1 / 1; transition: transform .45s var(--spring), opacity .25s; }
+#settings-btn .ic-back { opacity: 0; transform: rotate(-90deg) scale(.5); stroke-width: 2.2; }
+body[data-tab="settings"] #settings-btn .ic-gear { opacity: 0; transform: rotate(90deg) scale(.5); }
+body[data-tab="settings"] #settings-btn .ic-back { opacity: 1; transform: none; }
 .icon-btn svg, .tab svg, .back-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 main { padding: 6px 16px calc(var(--safe-b) + 120px); }

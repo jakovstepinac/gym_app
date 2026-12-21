@@ -25,6 +25,11 @@ export async function slideSwap(el, dir, update, fromPx = 0) {
   ).finished.catch(() => {});
 }
 
+/** Kratka vibracija kao u native aplikacijama (Android; drugdje ne radi ništa). */
+export function haptic(ms = 8) {
+  try { navigator.vibrate?.(ms); } catch {}
+}
+
 /** Vrati povučeni sadržaj na mjesto (opruga). */
 export function springBack(el, fromPx) {
   el.style.transform = '';
