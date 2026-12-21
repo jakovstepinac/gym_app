@@ -2,6 +2,10 @@ import * as exercisesView from './views/exercises.js';
 import * as workoutView from './views/workout.js';
 import * as progressView from './views/progress.js';
 import * as settingsView from './views/settings.js';
+import { dropDetail, isDetailOpen } from './views/exercise-detail.js';
+import { closeAllSheets } from './views/sheet.js';
+import { backStack } from './back.js';
+import { slideSwap, springBack } from './motion.js';
 
 const view = document.getElementById('view');
 const title = document.getElementById('title');
@@ -21,32 +25,115 @@ export async function transition(update, dir = null) {
   await t.finished.catch(() => {});
 }
 
-export async function navigate(tab) {
+const indicator = document.querySelector('.tab-indicator');
+function moveIndicator(pos, animate = true) {
+  indicator.style.transition = animate ? '' : 'none';
+  indicator.style.opacity = pos < 0 ? '0' : '1';
+  if (pos >= 0) indicator.style.transform = `translateX(${pos * 100}%)`;
+}
+
+// Tabovi Trening/Progress/Postavke: back gumb vraća na Vježbe, tek onda izlazi iz aplikacije.
+let tabRelease = null;
+let busy = false;
+
+/** opts.fromBack: pozvano back gumbom; opts.dragged: koliko je prst već povukao sadržaj (px). */
+let pending = null;
+export async function navigate(tab, opts = {}) {
+  // Tijekom prijelaza zapamti zadnji zahtjev (npr. back usred animacije) i izvrši ga poslije.
+  if (busy) { pending = [tab, opts]; return; }
+  const { fromBack = false, dragged = 0 } = opts;
   if (tab === current) return;
+  busy = true;
   const from = TABS.indexOf(current), to = TABS.indexOf(tab);
-  const dir = current === null ? null : (to >= from ? 'fwd' : 'back');
+  const first = current === null;
+  const dir = from === -1 ? 1 : (to === -1 ? 1 : Math.sign(to - from) || 1);
   current = tab;
+
+  dropDetail();
+  closeAllSheets();
+  progressView.cleanup();
+  if (tab === 'exercises') { if (!fromBack) tabRelease?.(); tabRelease = null; }
+  else if (!tabRelease) tabRelease = backStack.push(() => { tabRelease = null; navigate('exercises', { fromBack: true }); });
+
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  const ind = document.querySelector('.tab-indicator');
-  ind.style.opacity = to < 0 ? '0' : '1';
-  if (to >= 0) ind.style.transform = `translateX(${to * 100}%)`;
+  moveIndicator(to);
   const update = async () => {
-    document.querySelectorAll('.viewer, .sheet, .sheet-backdrop').forEach(e => e.remove());
-    progressView.cleanup();
     title.textContent = TITLES[tab];
     window.scrollTo(0, 0);
     await VIEWS[tab].render(view);
   };
-  if (dir === null) await update(); else await transition(update, dir);
+  try {
+    if (first) await update(); else await slideSwap(view, dir, update, dragged);
+  } finally {
+    busy = false;
+    if (pending) { const [t, o] = pending; pending = null; navigate(t, o); }
+  }
 }
 
 export function setTitle(text) { title.textContent = text; }
 
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
-  if (b.dataset.tab === current) VIEWS[current].onReselect?.(view);
+  if (b.dataset.tab === current && isDetailOpen()) { navigateHome(); return; }
   navigate(b.dataset.tab);
 }));
 document.getElementById('settings-btn').addEventListener('click', () => navigate('settings'));
+
+/** Ponovni dodir taba Vježbe dok je otvorena vježba – natrag na mrežu. */
+function navigateHome() {
+  dropDetail();
+  current = null;
+  navigate('exercises');
+}
+
+// --- swipe lijevo/desno između tabova ---
+let drag = null;
+const canSwipe = target =>
+  TABS.includes(current) && !busy && !isDetailOpen() &&
+  !document.querySelector('.sheet, .viewer') &&
+  !target.closest('input, textarea, .no-swipe');
+
+view.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (!canSwipe(e.target)) return;
+  drag = { x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, axis: null, id: e.pointerId };
+});
+window.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.axis) {
+    if (Math.hypot(dx, dy) < 10) return;
+    drag.axis = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'x' : 'y';
+    if (drag.axis === 'y') { drag = null; return; }
+  }
+  const i = TABS.indexOf(current);
+  const hasNext = dx < 0 ? i < TABS.length - 1 : i > 0;
+  drag.dx = hasNext ? dx : dx * 0.25; // otpor na rubovima
+  view.style.transform = `translateX(${drag.dx}px)`;
+  moveIndicator(i - Math.max(-1, Math.min(1, drag.dx / view.clientWidth)), false);
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { dx, axis, t } = drag;
+  drag = null;
+  if (axis !== 'x') return;
+  suppressClick();
+  const i = TABS.indexOf(current);
+  const v = Math.abs(dx) / (performance.now() - t);
+  const target = dx < 0 ? TABS[i + 1] : TABS[i - 1];
+  if (target && (Math.abs(dx) > view.clientWidth * 0.25 || (v > 0.45 && Math.abs(dx) > 40))) {
+    navigate(target, { dragged: dx });
+  } else {
+    springBack(view, dx);
+    moveIndicator(i);
+  }
+}
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', e => { if (drag && drag.axis === 'x') endDrag(e); else drag = null; });
+function suppressClick() {
+  const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
+  window.addEventListener('click', stop, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 50);
+}
 
 exercisesView.seedStartingWeights().catch(() => {}).finally(() => navigate('exercises'));
 

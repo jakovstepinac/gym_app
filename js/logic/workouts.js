@@ -1,4 +1,30 @@
+import { sortExercises } from './exercises.js';
+import { parseKg } from './weights.js';
+
 const fmtKg = kg => (kg == null ? '' : ` @ ${kg} kg`);
+
+/** Sve vježbe odabranog dana kao prazni unosi; serije se dodaju tek kad korisnik otvori vježbu. */
+export function planEntries(exercises, day, workouts) {
+  return sortExercises(exercises.filter(e => e.category === day)).map(e => entryFor(e, workouts));
+}
+
+export function entryFor(e, workouts) {
+  const last = lastResult(workouts, e.id);
+  return { exerciseId: e.id, name: e.name, group: e.group ?? null, sets: [], last: last ? formatSets(last.sets) : null };
+}
+
+/** Upisani tekst -> spremljive serije; vježbe bez ijedne ispravne serije otpadaju. */
+export function cleanEntries(entries) {
+  return entries
+    .map(e => ({
+      exerciseId: e.exerciseId,
+      name: e.name,
+      sets: e.sets
+        .map(s => ({ reps: parseInt(s.reps, 10), kg: parseKg(s.kg) }))
+        .filter(s => Number.isInteger(s.reps) && s.reps > 0),
+    }))
+    .filter(e => e.sets.length);
+}
 
 export function formatSets(sets) {
   if (!sets?.length) return '';

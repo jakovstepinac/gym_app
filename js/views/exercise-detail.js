@@ -5,6 +5,7 @@ import { currentKg, formatKg } from '../logic/weights.js';
 import { setTitle } from '../app.js';
 import { openWeightSheet, getWeights, countTo, escapeHtml } from './weight-sheet.js';
 import { openExerciseForm } from './exercise-form.js';
+import { backStack } from '../back.js';
 
 let stopAnim = () => {};
 const LABELS = { push: 'PUSH', pull: 'PULL', legs: 'LEGS' };
@@ -17,7 +18,7 @@ export async function deleteUserExercise(id) {
 const fmtDate = iso => new Date(iso).toLocaleDateString('hr-HR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 export async function openExerciseDetail(ex, c, { onBack, onChanged }) {
-  stopAnim();
+  dropDetail();
   setTitle('');
   const weights = (await getWeights(ex.id)).sort((a, b) => a.date.localeCompare(b.date));
   const kg = currentKg(weights);
@@ -49,7 +50,12 @@ export async function openExerciseDetail(ex, c, { onBack, onChanged }) {
   if (anim) stopAnim = animateStickman(c.querySelector('.stage svg'), anim);
   renderHistory(c, weights);
 
-  c.querySelector('.back-btn').addEventListener('click', () => { stopAnim(); onBack(); });
+  // Android back zatvara ekran vježbe (vraća na mrežu), umjesto da izađe iz aplikacije.
+  const release = backStack.push(() => { releaseDetail = null; stopAnim(); onBack(); });
+  releaseDetail = release;
+  const leave = fn => { dropDetail(); stopAnim(); fn(); };
+
+  c.querySelector('.back-btn').addEventListener('click', () => leave(onBack));
 
   const pill = c.querySelector('.weight-pill');
   pill.addEventListener('click', async () => {
@@ -63,15 +69,23 @@ export async function openExerciseDetail(ex, c, { onBack, onChanged }) {
   });
 
   c.querySelector('[data-edit]')?.addEventListener('click', async () => {
-    if (await openExerciseForm(ex)) { stopAnim(); onChanged(); }
+    if (await openExerciseForm(ex)) leave(onChanged);
   });
   c.querySelector('[data-del]')?.addEventListener('click', async () => {
     if (!confirm('Obrisati vježbu i njenu povijest težina?')) return;
     await deleteUserExercise(ex.id);
-    stopAnim();
-    onChanged();
+    leave(onChanged);
   });
 }
+
+let releaseDetail = null;
+/** Zatvori zapis ekrana vježbe u povijesti (npr. kad korisnik ode na drugi tab). */
+export function dropDetail() {
+  releaseDetail?.();
+  releaseDetail = null;
+  stopAnim();
+}
+export const isDetailOpen = () => releaseDetail !== null;
 
 function renderHistory(c, weights) {
   const wrap = c.querySelector('.chart-wrap');

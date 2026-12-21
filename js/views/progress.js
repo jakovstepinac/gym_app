@@ -1,6 +1,11 @@
 import { db } from '../db.js';
 import { needsPhotoReminder, fitWithin } from '../logic/progress.js';
 import { transition } from '../app.js';
+import { backStack } from '../back.js';
+import { slideSwap } from '../motion.js';
+import { monthCount, weekStreak, weeklyCounts, splitCounts, setsInMonth, weightGains } from '../logic/stats.js';
+import { getExercises } from './exercises.js';
+import { escapeHtml } from './weight-sheet.js';
 
 let urls = [];
 let container;
@@ -20,9 +25,100 @@ export async function resizeImage(file) {
   return new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.85));
 }
 
+const MODE_KEY = 'progressMode';
+let mode = localStorage.getItem(MODE_KEY) ?? 'stats';
+
 export async function render(c) {
   container = c;
   cleanup();
+  const seg = `<div class="segmented two glass no-swipe">
+      <span class="seg-thumb" style="transform:translateX(${mode === 'stats' ? 0 : 100}%)"></span>
+      <button class="press ${mode === 'stats' ? 'active' : ''}" data-mode="stats">STATISTIKA</button>
+      <button class="press ${mode === 'photos' ? 'active' : ''}" data-mode="photos">SLIKE</button>
+    </div><div class="progress-body"></div>`;
+  c.innerHTML = seg;
+  c.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', async () => {
+    if (b.dataset.mode === mode) return;
+    const dir = b.dataset.mode === 'photos' ? 1 : -1;
+    mode = b.dataset.mode;
+    localStorage.setItem(MODE_KEY, mode);
+    c.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('active', x === b));
+    c.querySelector('.seg-thumb').style.transform = `translateX(${mode === 'stats' ? 0 : 100}%)`;
+    const body = c.querySelector('.progress-body');
+    await slideSwap(body, dir, () => (mode === 'stats' ? renderStats(body) : renderPhotos(body)));
+  }));
+  const body = c.querySelector('.progress-body');
+  await (mode === 'stats' ? renderStats(body) : renderPhotos(body));
+}
+
+const DAY_LABEL = { push: 'PUSH', pull: 'PULL', legs: 'LEGS' };
+const fmtKg = kg => `${String(kg).replace('.', ',')} kg`;
+
+async function renderStats(c) {
+  const [workouts, weights, exercises] = await Promise.all([db.getAll('workouts'), db.getAll('weights'), getExercises()]);
+  const now = new Date();
+  const weeks = weeklyCounts(workouts, now, 8);
+  const split = splitCounts(workouts);
+  const splitTotal = split.push + split.pull + split.legs;
+  const gains = weightGains(exercises, weights).slice(0, 6);
+  const maxWeek = Math.max(3, ...weeks.map(w => w.count));
+  const streak = weekStreak(workouts, now);
+
+  const tiles = [
+    [monthCount(workouts, now), 'treninga ovaj mjesec'],
+    [streak, streak === 1 ? 'tjedan zaredom' : 'tjedana zaredom'],
+    [setsInMonth(workouts, now), 'serija ovaj mjesec'],
+    [workouts.length, 'treninga ukupno'],
+  ];
+  const barW = 100 / weeks.length;
+  c.innerHTML = `
+    <div class="stat-grid">${tiles.map(([n, label], i) => `
+      <div class="stat glass" style="--i:${i}"><strong data-count="${n}">0</strong><span>${label}</span></div>`).join('')}
+    </div>
+
+    <section class="chart-card glass" style="--i:4">
+      <h3>Treninzi po tjednima</h3>
+      <svg class="bars" viewBox="0 0 100 46" preserveAspectRatio="none">
+        ${weeks.map((w, i) => {
+          const h = (w.count / maxWeek) * 40;
+          return `<rect class="${i === weeks.length - 1 ? 'now' : ''}" x="${i * barW + barW * 0.18}" y="${42 - h}" width="${barW * 0.64}" height="${Math.max(h, 0.8)}" rx="1.6" style="--d:${i * 40}ms"/>`;
+        }).join('')}
+      </svg>
+      <div class="bar-labels">${weeks.map(w => `<span>${w.count || ''}<small>${w.start.getDate()}.${w.start.getMonth() + 1}.</small></span>`).join('')}</div>
+    </section>
+
+    <section class="chart-card glass" style="--i:5">
+      <h3>Push · Pull · Legs</h3>
+      ${splitTotal ? `
+        <div class="split-bar">${['push', 'pull', 'legs'].map(k => split[k] ? `<span class="s-${k}" style="flex:${split[k]}"></span>` : '').join('')}</div>
+        <div class="split-legend">${['push', 'pull', 'legs'].map(k => `<span><i class="s-${k}"></i>${DAY_LABEL[k]} <b>${split[k]}</b></span>`).join('')}</div>`
+      : '<p class="muted">Završi prvi trening da vidiš omjer.</p>'}
+    </section>
+
+    <section class="chart-card glass" style="--i:6">
+      <h3>Najveći napredak težine</h3>
+      ${gains.length ? `<ul class="gains">${gains.map(g => `
+        <li><span class="g-name">${escapeHtml(g.name)}</span>
+          <span class="g-kg">${fmtKg(g.from)} → ${fmtKg(g.to)}</span>
+          <span class="g-pct ${g.diff < 0 ? 'down' : ''}">${g.diff > 0 ? '+' : ''}${String(g.pct).replace('.', ',')}%</span></li>`).join('')}</ul>`
+      : '<p class="muted">Kad promijeniš težinu na nekoj vježbi, ovdje vidiš koliko si napredovao.</p>'}
+    </section>`;
+
+  c.querySelectorAll('[data-count]').forEach(el => countUp(el, Number(el.dataset.count)));
+}
+
+function countUp(el, to) {
+  if (!to) { el.textContent = '0'; return; }
+  const t0 = performance.now(), dur = 700;
+  const step = t => {
+    const p = Math.min(1, (t - t0) / dur);
+    el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3)));
+    if (p < 1 && el.isConnected) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+async function renderPhotos(c) {
   const photos = (await db.getAll('photos')).sort((a, b) => b.date.localeCompare(a.date));
   c.innerHTML = `
     ${needsPhotoReminder(photos) ? `<div class="reminder glass"><span class="dot"></span>${photos.length ? 'Prošlo je više od mjesec dana – vrijeme je za novu progress sliku.' : 'Dodaj prvu progress sliku da možeš pratiti napredak.'}</div>` : ''}
@@ -43,9 +139,9 @@ export async function render(c) {
     if (!file) return;
     const blob = await resizeImage(file);
     await db.put('photos', { id: crypto.randomUUID(), date: new Date().toISOString(), blob });
-    render(c);
+    renderPhotos(c);
   });
-  c.querySelector('[data-compare]')?.addEventListener('click', () => { compare = compare ? null : []; render(c); });
+  c.querySelector('[data-compare]')?.addEventListener('click', () => { compare = compare ? null : []; renderPhotos(c); });
   c.querySelectorAll('.photo').forEach((b, i) => b.addEventListener('click', () => {
     const p = photos[i];
     if (compare) {
@@ -72,7 +168,10 @@ async function showPhoto(p, img) {
     <div class="viewer-bar glass"><span>${fmtDate(p.date)}</span><button class="btn danger press small" data-del>Obriši</button><button class="btn ghost press small" data-close>Zatvori</button></div>`);
   img.style.viewTransitionName = 'none';
   await transition(() => document.body.append(o));
+  let release = backStack.push(() => { release = null; close(); });
   const close = async () => {
+    release?.(); release = null;
+    if (!o.isConnected) return;
     o.querySelector('img').style.viewTransitionName = name;
     img.style.viewTransitionName = 'none';
     await transition(() => { o.remove(); img.style.viewTransitionName = name; });
@@ -82,6 +181,7 @@ async function showPhoto(p, img) {
   o.querySelector('[data-del]').addEventListener('click', async () => {
     if (!confirm('Obrisati ovu sliku?')) return;
     await db.delete('photos', p.id);
+    release?.(); release = null;
     o.remove();
     render(container);
   });
@@ -96,5 +196,10 @@ async function showCompare([a, b]) {
     </div>
     <div class="viewer-bar glass"><span>Usporedba</span><button class="btn ghost press small" data-close>Zatvori</button></div>`);
   await transition(() => document.body.append(o));
-  o.querySelector('[data-close]').addEventListener('click', () => transition(() => { o.remove(); render(container); }));
+  let release = backStack.push(() => { release = null; close(); });
+  const close = () => {
+    release?.(); release = null;
+    if (o.isConnected) transition(() => { o.remove(); render(container); });
+  };
+  o.querySelector('[data-close]').addEventListener('click', close);
 }

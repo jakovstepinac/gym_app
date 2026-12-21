@@ -27,13 +27,12 @@ input, textarea { font: inherit; color: inherit; user-select: text; }
 
 /* --- pozadinska svjetla (staklo treba nešto iza sebe) --- */
 .bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: radial-gradient(120% 80% at 50% 0%, #120607 0%, var(--bg) 60%); }
-.blob { position: absolute; border-radius: 50%; filter: blur(60px); opacity: .9; will-change: transform; }
-.b1 { width: 60vmax; height: 60vmax; left: -20vmax; top: -15vmax; background: radial-gradient(circle, #8a0f1a, transparent 65%); animation: drift1 26s ease-in-out infinite alternate; }
-.b2 { width: 50vmax; height: 50vmax; right: -20vmax; top: 30vh; background: radial-gradient(circle, #5c0710, transparent 65%); animation: drift2 34s ease-in-out infinite alternate; }
-.b3 { width: 45vmax; height: 45vmax; left: 10vw; bottom: -25vmax; background: radial-gradient(circle, #a3121f, transparent 65%); opacity: .35; animation: drift3 40s ease-in-out infinite alternate; }
-@keyframes drift1 { to { transform: translate(18vw, 22vh) scale(1.15); } }
-@keyframes drift2 { to { transform: translate(-25vw, -12vh) scale(.9); } }
-@keyframes drift3 { to { transform: translate(20vw, -18vh) scale(1.2); } }
+/* Mirne mrlje (mekani radijalni gradijenti, bez filter:blur i bez animacije):
+   pomične mrlje tjeraju svako staklo da ponovno računa zamućenje u svakom frameu – glavni uzrok trzanja na mobitelu. */
+.blob { position: absolute; border-radius: 50%; opacity: .9; }
+.b1 { width: 70vmax; height: 70vmax; left: -25vmax; top: -20vmax; background: radial-gradient(circle, rgba(138,15,26,.95), rgba(138,15,26,.35) 35%, transparent 68%); }
+.b2 { width: 60vmax; height: 60vmax; right: -25vmax; top: 28vh; background: radial-gradient(circle, rgba(92,7,16,.9), rgba(92,7,16,.3) 35%, transparent 68%); }
+.b3 { width: 55vmax; height: 55vmax; left: 5vw; bottom: -30vmax; background: radial-gradient(circle, rgba(163,18,31,.9), transparent 66%); opacity: .35; }
 
 /* --- liquid glass --- */
 .glass {
@@ -42,6 +41,13 @@ input, textarea { font: inherit; color: inherit; user-select: text; }
   -webkit-backdrop-filter: blur(22px) saturate(170%);
   border: 1px solid var(--glass-border);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(255,255,255,.03), 0 10px 30px rgba(0,0,0,.35);
+}
+
+/* Elementi u dugim popisima: isti izgled stakla, ali bez živog zamućenja (pozadina je mirna i tamna,
+   razlika se ne vidi, a skrolanje i swipe su puno glađi). Pravo zamućenje ostaje na traci, pločama i gumbima. */
+.card.glass, .row.glass, .entry.glass, .pick.glass, .day-btn.glass, .stat.glass, .empty-state.glass, .chart-card.glass {
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  background: linear-gradient(160deg, rgba(255,255,255,.10), rgba(255,255,255,.025) 45%), rgba(22,12,13,.62);
 }
 
 .press { transition: transform .25s var(--spring); }
@@ -65,7 +71,6 @@ html[data-dir="back"]::view-transition-new(root) { animation-name: slide-in-l; }
 ::view-transition-new(tabbar), ::view-transition-new(topbar) { animation: none; mix-blend-mode: normal; }
 
 @media (prefers-reduced-motion: reduce) {
-  .blob { animation: none; }
   *, *::before, *::after { animation-duration: .15s !important; transition-duration: .15s !important; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-name: fade-out, fade-in !important; }
 }
