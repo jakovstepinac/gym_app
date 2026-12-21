@@ -1,0 +1,44 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { normalizeName, mergeExercises, validateNewExercise } from '../js/logic/exercises.js';
+
+const builtin = [{ id: 'bench-press', name: 'Bench Press', category: 'push', instructions: '', mistakes: [], animation: 'benchPress' }];
+
+test('normalizeName', () => assert.equal(normalizeName('  Bench Press '), 'bench press'));
+
+test('user exercise matching builtin gets animation, keeps user id', () => {
+  const m = mergeExercises(builtin, [{ id: 'u-1', name: 'bench press', category: 'push' }]);
+  assert.equal(m.length, 1);
+  assert.equal(m[0].id, 'u-1');
+  assert.equal(m[0].animation, 'benchPress');
+  assert.equal(m[0].source, 'user');
+});
+
+test('user exercise without builtin has animation null', () => {
+  const m = mergeExercises(builtin, [{ id: 'u-2', name: 'Kosi potisak', category: 'push' }]);
+  assert.equal(m.length, 2);
+  assert.equal(m.find(e => e.id === 'u-2').animation, null);
+});
+
+test('builtin-only stays builtin', () => {
+  const m = mergeExercises(builtin, []);
+  assert.equal(m[0].source, 'builtin');
+});
+
+test('duplicate name rejected', () => {
+  const merged = mergeExercises(builtin, []);
+  assert.equal(validateNewExercise({ name: 'BENCH PRESS ', category: 'push' }, merged), 'Vježba s tim imenom već postoji');
+});
+
+test('empty name rejected', () => {
+  assert.equal(validateNewExercise({ name: '   ', category: 'push' }, []), 'Upiši ime vježbe');
+});
+
+test('bad category rejected', () => {
+  assert.equal(validateNewExercise({ name: 'X', category: 'arms' }, []), 'Odaberi Push, Pull ili Legs');
+});
+
+test('editing same exercise keeps its own name', () => {
+  const merged = mergeExercises(builtin, [{ id: 'u-1', name: 'Kosi potisak', category: 'push' }]);
+  assert.equal(validateNewExercise({ name: 'kosi potisak', category: 'push' }, merged, 'u-1'), null);
+});
