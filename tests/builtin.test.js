@@ -7,15 +7,15 @@ import { normalizeName, CATEGORIES, GROUPS } from '../js/logic/exercises.js';
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-test('32 exercises with unique ids and names', () => {
-  assert.equal(BUILTIN_EXERCISES.length, 32);
-  assert.equal(new Set(BUILTIN_EXERCISES.map(e => e.id)).size, 32);
-  assert.equal(new Set(BUILTIN_EXERCISES.map(e => normalizeName(e.name))).size, 32);
+test('33 exercises with unique ids and names', () => {
+  assert.equal(BUILTIN_EXERCISES.length, 33);
+  assert.equal(new Set(BUILTIN_EXERCISES.map(e => e.id)).size, 33);
+  assert.equal(new Set(BUILTIN_EXERCISES.map(e => normalizeName(e.name))).size, 33);
 });
 
 test('counts per category', () => {
   const n = c => BUILTIN_EXERCISES.filter(e => e.category === c).length;
-  assert.deepEqual([n('legs'), n('push'), n('pull')], [10, 9, 13]);
+  assert.deepEqual([n('legs'), n('push'), n('pull')], [10, 9, 14]);
 });
 
 test('every exercise has valid category, group, kg and instructions', () => {

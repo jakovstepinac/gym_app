@@ -249,6 +249,16 @@ export const POSES = {
     parts: [stack(77, 40, 10, 48, 10), { type: 'cable', from: [73, 90], to: ['rHand'] }, { type: 'grip', at: ['rHand'], r: 2.6, front: true }],
     frames: [standCurlA, same(standCurlA, { ...curlUp, s: 1 })],
   },
+  // leđima prema mašini (stup lijevo), sajla s najniže pozicije ide između nogu do šipke
+  'curl-kroz-noge': {
+    bend: SIDE,
+    machine: [...tower(10), circ(25, 91, 2.2)],
+    parts: [stack(11, 40, 10, 48, 10), { type: 'cable', from: [25, 91], to: ['rHand'] }, { type: 'grip', at: ['rHand'], r: 2.6, front: true }],
+    frames: [
+      { hip: [53, 58], t: -86, lh: [55, 58], rh: [56, 58], lf: [47, 93], rf: [55, 93], s: 0 },
+      { hip: [53, 58], t: -86, lh: [58, 36], rh: [59, 36], lf: [47, 93], rf: [55, 93], s: 1 },
+    ],
+  },
   'hammer-curl': {
     bend: SIDE,
     parts: [{ type: 'db', at: ['lHand', 'rHand'], front: true }],
