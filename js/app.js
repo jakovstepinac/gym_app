@@ -1,4 +1,7 @@
 import * as exercisesView from './views/exercises.js';
+import * as workoutView from './views/workout.js';
+import * as progressView from './views/progress.js';
+import * as settingsView from './views/settings.js';
 
 const view = document.getElementById('view');
 const title = document.getElementById('title');
@@ -6,15 +9,7 @@ const TABS = ['exercises', 'workout', 'progress'];
 const TITLES = { exercises: 'Vježbe', workout: 'Trening', progress: 'Progress', settings: 'Postavke' };
 let current = null;
 
-function placeholder(text) {
-  return { render: async c => { c.innerHTML = `<div class="empty-state glass"><strong>Uskoro</strong>${text}</div>`; } };
-}
-const VIEWS = {
-  exercises: exercisesView,
-  workout: placeholder('Zapisivanje serija, ponavljanja i kilaže dolazi u sljedećem koraku.'),
-  progress: placeholder('Progress slike, usporedba i podsjetnik dolaze u sljedećem koraku.'),
-  settings: placeholder('Izvoz vježbi i backup dolaze u sljedećem koraku.'),
-};
+const VIEWS = { exercises: exercisesView, workout: workoutView, progress: progressView, settings: settingsView };
 
 /** Zamijeni sadržaj ekrana s animacijom. dir: 'fwd' | 'back' | null */
 export async function transition(update, dir = null) {
@@ -36,6 +31,8 @@ export async function navigate(tab) {
   ind.style.opacity = to < 0 ? '0' : '1';
   if (to >= 0) ind.style.transform = `translateX(${to * 100}%)`;
   const update = async () => {
+    document.querySelectorAll('.viewer, .sheet, .sheet-backdrop').forEach(e => e.remove());
+    progressView.cleanup();
     title.textContent = TITLES[tab];
     window.scrollTo(0, 0);
     await VIEWS[tab].render(view);
