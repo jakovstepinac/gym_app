@@ -4,6 +4,7 @@ import * as progressView from './views/progress.js';
 import * as settingsView from './views/settings.js';
 import { closeAllSheets } from './views/sheet.js';
 import { openScreen, closeAllScreens, isScreenOpen, screenHead } from './views/screen.js';
+import { toast } from './views/dialog.js';
 import { backStack } from './back.js';
 import { haptic, reducedMotion } from './motion.js';
 
@@ -25,7 +26,15 @@ let tabRelease = null; // Trening/Progress: back vraća na Vježbe, tek onda izl
 const rendered = new Set();
 async function renderPane(tab) {
   const pane = panes[tab];
-  await VIEWS[tab].render(pane);
+  const top = pane.scrollTop;
+  try {
+    await VIEWS[tab].render(pane);
+    pane.scrollTop = top; // osvježavanje ne vraća na vrh
+  } catch (e) {
+    // greška u jednom tabu ne smije ostaviti prazne ostale
+    console.error(e);
+    pane.innerHTML = '<div class="empty-state glass"><strong>Ovaj dio se nije mogao učitati</strong>Pokušaj ponovno otvoriti aplikaciju.</div>';
+  }
   if (!rendered.has(tab)) {
     rendered.add(tab);
     // nakon ulaznih animacija: daljnja osvježavanja bez animacija (bez treperenja)
@@ -45,7 +54,9 @@ function placeIndicator(pos, animate = true) {
   indicator.style.transform = `translateX(${pos * 100}%)`;
 }
 function setTitle(text) {
-  const old = titleEl.querySelector('span');
+  const spans = [...titleEl.querySelectorAll('span')];
+  const old = spans.pop(); // najnoviji; stariji koji još nestaju idu odmah
+  spans.forEach(s => s.remove());
   if (old?.textContent === text) return;
   const span = document.createElement('span');
   span.textContent = text;
@@ -86,6 +97,7 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
 
 // ---------- postavke (ekran zdesna) ----------
 document.getElementById('settings-btn').addEventListener('click', () => {
+  if (isScreenOpen()) return;
   const s = openScreen();
   s.el.innerHTML = screenHead('Postavke') + '<div class="screen-body"></div>';
   s.el.querySelector('[data-back]').addEventListener('click', s.close);
@@ -138,6 +150,13 @@ function suppressClick() {
   setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 60);
 }
 
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.querySelector('.sheet, .screen, .viewer, .dialog-wrap')) history.back();
+});
+
+// Neuspjelo spremanje (npr. puna memorija) ne smije proći tiho.
+window.addEventListener('unhandledrejection', () => toast('Nešto nije uspjelo – promjena možda nije spremljena'));
+
 // Bez izbornika "kopiraj/spremi sliku" na dugi pritisak (osim u poljima za unos).
 document.addEventListener('contextmenu', e => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
 
@@ -178,8 +197,9 @@ if ('serviceWorker' in navigator && !isDev) {
     });
   });
   let reloaded = false;
+  const hadController = !!navigator.serviceWorker.controller; // prvo otvaranje: nema čega osvježiti
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloaded) return;
+    if (reloaded || !hadController) return;
     reloaded = true;
     location.reload();
   });

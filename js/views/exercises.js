@@ -9,7 +9,7 @@ import { openExerciseDetail } from './exercise-detail.js';
 import { openExerciseForm } from './exercise-form.js';
 
 export const LABELS = { push: 'PUSH', pull: 'PULL', legs: 'LEGS' };
-let category = localStorage.getItem('lastCategory') ?? 'push';
+let category = CATEGORIES.includes(localStorage.getItem('lastCategory')) ? localStorage.getItem('lastCategory') : 'push';
 let container;
 
 export async function getExercises() {
@@ -37,6 +37,10 @@ export function exerciseCard(ex, i) {
   card.className = 'card glass press';
   card.style.setProperty('--i', Math.min(i, 12));
   card.dataset.id = ex.id;
+  card.setAttribute('role', 'button');
+  card.tabIndex = 0;
+  card.setAttribute('aria-label', ex.name);
+  card.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === card) { e.preventDefault(); card.click(); } });
   const name = Object.assign(document.createElement('div'), { className: 'name', textContent: ex.name });
   const pill = document.createElement('button');
   pill.className = 'weight-pill glass press';

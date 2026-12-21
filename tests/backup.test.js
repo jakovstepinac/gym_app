@@ -37,3 +37,32 @@ test('exportUserExercises', () => {
     { name: 'B', category: 'legs', instructions: '' },
   ]), 'A — PULL — Polako\nB — LEGS');
 });
+
+test('backup with invalid workouts, dates, categories or version rejected', () => {
+  const base = { app: 'gym', version: 1, exercises: [], weights: [], workouts: [], photos: [] };
+  const ok = extra => parseBackup(JSON.stringify({ ...base, ...extra })).ok;
+  const wo = entries => ({ workouts: [{ id: 't', date: '2026-12-01T10:00:00Z', day: 'push', entries }] });
+  assert.equal(ok(wo([{ exerciseId: 'a', name: 'A', sets: [{ reps: 8, kg: 60 }, { reps: 5, kg: null }] }])), true);
+  assert.equal(ok(wo([{ exerciseId: 'a', name: 'A' }])), false);
+  assert.equal(ok(wo([{ exerciseId: 'a', sets: [{ reps: 8, kg: 60 }] }])), false);
+  assert.equal(ok(wo([{ exerciseId: 'a', name: 'A', sets: [{ reps: '<img src=x onerror=alert(1)>', kg: 60 }] }])), false);
+  assert.equal(ok(wo([{ exerciseId: 'a', name: 'A', sets: [{ reps: 8.5, kg: 60 }] }])), false);
+  assert.equal(ok(wo([{ exerciseId: 'a', name: 'A', sets: [{ reps: 8, kg: -5 }] }])), false);
+  assert.equal(ok({ workouts: [{ id: 't', date: 'jučer', entries: [] }] }), false);
+  assert.equal(ok({ workouts: [{ id: 't', date: '2026-12-01', day: 'cardio', entries: [] }] }), false);
+  assert.equal(ok({ weights: [{ id: 'w', exerciseId: 'x', kg: -5, date: '2026-01-01' }] }), false);
+  assert.equal(ok({ weights: [{ id: 'w', exerciseId: 'x', kg: 50, date: 'nije datum' }] }), false);
+  assert.equal(ok({ exercises: [{ id: 'e', name: 'E', category: 'cardio' }] }), false);
+  assert.equal(ok({ photos: [{ id: 'p', date: '??', dataUrl: 'data:image/jpeg;base64,AAAA' }] }), false);
+  assert.equal(ok({ version: 2 }), false);
+  assert.equal(ok({ version: undefined }), false);
+});
+
+test('backup carries the workout in progress', () => {
+  const active = { id: 'a1', date: '2026-12-21T18:00:00Z', entries: [{ exerciseId: 'x', name: 'X', category: 'push', sets: [{ reps: '8', kg: '60' }] }] };
+  const r = parseBackup(buildBackup({ exercises: [], weights: [], workouts: [], photos: [], activeWorkout: active }));
+  assert.deepEqual(r.data.activeWorkout, active);
+  assert.equal(parseBackup(buildBackup({ exercises: [], weights: [], workouts: [], photos: [] })).data.activeWorkout, null);
+  const bad = JSON.parse(buildBackup({ exercises: [], weights: [], workouts: [], photos: [], activeWorkout: { id: 'a' } }));
+  assert.equal(parseBackup(JSON.stringify(bad)).ok, false);
+});

@@ -8,5 +8,5 @@ export function needsPhotoReminder(photos, now = new Date()) {
 
 export function fitWithin(w, h, max = 1080) {
   const scale = Math.min(1, max / Math.max(w, h));
-  return { width: Math.round(w * scale), height: Math.round(h * scale) };
+  return { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) };
 }

@@ -53,3 +53,7 @@ test('editing same exercise keeps its own name', () => {
   const merged = mergeExercises(builtin, [{ id: 'u-1', name: 'Kosi potisak', category: 'push' }]);
   assert.equal(validateNewExercise({ name: 'kosi potisak', category: 'push' }, merged, 'u-1'), null);
 });
+
+test('normalizeName treats differently encoded č as the same letter', () => {
+  assert.equal(normalizeName('Čučanj'), normalizeName('C\u030cuc\u030canj'));
+});

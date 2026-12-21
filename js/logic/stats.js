@@ -61,7 +61,14 @@ export function weightGains(exercises, weights) {
     const from = list[0].kg, to = list.at(-1).kg;
     if (from === to) continue;
     const diff = Math.round((to - from) * 100) / 100;
-    out.push({ id: ex.id, name: ex.name, from, to, diff, pct: from ? Math.round((diff / from) * 1000) / 10 : 0 });
+    out.push({ id: ex.id, name: ex.name, from, to, diff, pct: from ? Math.round((diff / from) * 1000) / 10 : null });
   }
   return out.sort((a, b) => b.pct - a.pct || b.diff - a.diff);
+}
+
+/** Najviše max točaka za graf (prva i zadnja uvijek ostaju). */
+export function thinPoints(list, max = 60) {
+  if (list.length <= max) return list;
+  const step = (list.length - 1) / (max - 1);
+  return Array.from({ length: max }, (_, i) => list[Math.round(i * step)]);
 }

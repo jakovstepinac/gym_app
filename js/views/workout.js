@@ -1,7 +1,8 @@
 import { db } from '../db.js';
 import { groupExercises } from '../logic/exercises.js';
 import { currentKg } from '../logic/weights.js';
-import { lastResult, formatSets, cleanEntries, workoutDay, formatDuration } from '../logic/workouts.js';
+import { lastResult, formatSets, cleanEntries, workoutDay, formatDuration, setProblem, invalidSets, plural } from '../logic/workouts.js';
+import { CATEGORIES } from '../logic/exercises.js';
 import { getExercises, exerciseCard, segmented, groupedGrid, replayCascade, LABELS } from './exercises.js';
 import { getWeights, escapeHtml } from './weight-sheet.js';
 import { openSheet } from './sheet.js';
@@ -10,19 +11,24 @@ import { haptic } from '../motion.js';
 
 const KEY = 'activeWorkout';
 let container;
-let category = localStorage.getItem('workoutCategory') ?? localStorage.getItem('lastCategory') ?? 'push';
+const validCat = c => (CATEGORIES.includes(c) ? c : null);
+let category = validCat(localStorage.getItem('workoutCategory')) ?? validCat(localStorage.getItem('lastCategory')) ?? 'push';
 let timer = null;
 
 const fmtDate = iso => new Date(iso).toLocaleDateString('hr-HR', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' });
 const saveActive = w => localStorage.setItem(KEY, JSON.stringify(w));
 const doneSets = e => e.sets.filter(s => parseInt(s.reps, 10) > 0).length;
-const serija = n => (n === 1 ? 'serija' : n < 5 ? 'serije' : 'serija');
+const serija = n => plural(n, 'serija', 'serije', 'serija');
+const vjezbi = n => `${n} ${plural(n, 'vježba', 'vježbe', 'vježbi')}`;
 
 function loadActive() {
-  const a = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-  if (!a) return null;
+  let a;
+  try { a = JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { a = null; }
+  if (!a || typeof a !== 'object' || !a.id) { localStorage.removeItem(KEY); return null; }
+  if (Number.isNaN(Date.parse(a.date))) a.date = new Date().toISOString();
+  if (!Array.isArray(a.entries)) a.entries = [];
   // stariji format (dan + sve vježbe unaprijed): zadrži samo vježbe sa serijama
-  a.entries = (a.entries ?? []).filter(e => e.sets?.length && doneSets(e)).map(e => ({ ...e, category: e.category ?? a.day }));
+  a.entries = a.entries.filter(e => e && e.exerciseId && Array.isArray(e.sets) && e.sets.length && doneSets(e)).map(e => ({ ...e, category: e.category ?? a.day }));
   delete a.day; delete a.open;
   return a;
 }
@@ -60,7 +66,7 @@ function showWorkout(w) {
   const box = document.createElement('div');
   box.innerHTML = `
     <h3>${LABELS[w.day] ?? ''} · ${fmtDate(w.date)}</h3>
-    <ul class="history">${w.entries.map(e => `<li><span>${escapeHtml(e.name)}</span><span>${formatSets(e.sets)}</span></li>`).join('')}</ul>
+    <ul class="history">${w.entries.map(e => `<li><span>${escapeHtml(e.name)}</span><span>${escapeHtml(formatSets(e.sets))}</span></li>`).join('')}</ul>
     <div class="row-btns"><button class="btn danger glass press" data-del>Obriši trening</button></div>`;
   const sheet = openSheet(box);
   box.querySelector('[data-del]').addEventListener('click', async () => {
@@ -112,7 +118,7 @@ function updateSummary(c, active) {
   const ex = active.entries.filter(doneSets).length;
   const sets = active.entries.reduce((n, e) => n + doneSets(e), 0);
   c.querySelector('[data-sum]').textContent = ex
-    ? `${ex} ${ex === 1 ? 'vježba' : 'vježbe'} · ${sets} ${serija(sets)}`
+    ? `${vjezbi(ex)} · ${sets} ${serija(sets)}`
     : 'Dodirni vježbu koju radiš i upiši serije.';
 }
 
@@ -156,17 +162,23 @@ async function openSets(ex, active, workouts, onChange) {
       <div class="set-grid"><span>#</span><span>Ponavljanja</span><span>kg</span><span></span>
       ${entry.sets.map((s, si) => `
         <span class="set-no">${si + 1}</span>
-        <input class="field glass" inputmode="numeric" data-s="${si}" data-k="reps" value="${escapeHtml(s.reps)}" placeholder="0">
-        <input class="field glass" inputmode="decimal" data-s="${si}" data-k="kg" value="${escapeHtml(s.kg)}" placeholder="—">
+        <input class="field glass" inputmode="numeric" data-s="${si}" data-k="reps" aria-label="Ponavljanja, ${si + 1}. serija" value="${escapeHtml(s.reps)}" placeholder="0">
+        <input class="field glass" inputmode="decimal" data-s="${si}" data-k="kg" aria-label="Kilaža, ${si + 1}. serija" value="${escapeHtml(s.kg)}" placeholder="—">
         <button class="x press" data-rm="${si}" aria-label="Makni seriju">×</button>`).join('')}
       </div>
       <div class="row-btns">
         <button class="btn ghost glass press" data-add>+ Serija</button>
         <button class="btn primary press" data-done>Gotovo</button>
       </div>`;
+    const mark = si => {
+      const p = setProblem(entry.sets[si]);
+      box.querySelectorAll(`input[data-s="${si}"]`).forEach(i => i.classList.toggle('invalid', p === i.dataset.k));
+    };
+    entry.sets.forEach((_, si) => mark(si));
     box.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => {
       const had = doneSets(entry);
       entry.sets[inp.dataset.s][inp.dataset.k] = inp.value;
+      mark(inp.dataset.s);
       if (!had && doneSets(entry)) haptic(12);
       saveActive(active);
       onChange();
@@ -184,7 +196,7 @@ async function openSets(ex, active, workouts, onChange) {
     box.querySelector('[data-done]').addEventListener('click', () => sheet.close());
     const inputs = box.querySelectorAll('input[data-k=reps]');
     const target = focusLast ? inputs[inputs.length - 1] : [...inputs].find(i => !i.value);
-    if (target) setTimeout(() => target.focus({ preventScroll: true }), focusLast ? 0 : 420);
+    if (target) setTimeout(() => { target.focus({ preventScroll: true }); target.scrollIntoView({ block: 'nearest' }); }, focusLast ? 0 : 420);
   };
   draw();
   const sheet = openSheet(box, {
@@ -199,10 +211,12 @@ async function openSets(ex, active, workouts, onChange) {
 }
 
 async function finish(c, active) {
+  const bad = invalidSets(active.entries);
+  if (bad) { toast(bad === 1 ? 'Jedna serija nije ispravno upisana (crveno)' : `Neispravno upisanih serija: ${bad} (crveno)`); return; }
   const entries = cleanEntries(active.entries);
   if (!entries.length) { toast('Upiši barem jednu seriju'); return; }
   const day = workoutDay(active.entries.filter(e => entries.some(x => x.exerciseId === e.exerciseId)));
-  if (!await confirmDialog(`Završiti trening? ${entries.length} ${entries.length === 1 ? 'vježba' : 'vježbe'} će se spremiti.`, { ok: 'Završi' })) return;
+  if (!await confirmDialog(`Završiti trening? ${vjezbi(entries.length)} će se spremiti.`, { ok: 'Završi' })) return;
   // Namjerno ne dira težine vježbi – njih mijenja samo korisnik.
   await db.put('workouts', { id: active.id, date: active.date, day, entries });
   localStorage.removeItem(KEY);

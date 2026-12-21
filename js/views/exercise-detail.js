@@ -2,9 +2,10 @@ import { db } from '../db.js';
 import { POSES } from '../anim/poses.js';
 import { animateStickman, drawStickman } from '../anim/stickman.js';
 import { currentKg, formatKg } from '../logic/weights.js';
+import { thinPoints } from '../logic/stats.js';
 import { openWeightSheet, getWeights, countTo, escapeHtml } from './weight-sheet.js';
 import { openExerciseForm } from './exercise-form.js';
-import { openScreen, screenHead } from './screen.js';
+import { openScreen, screenHead, isScreenOpen } from './screen.js';
 import { confirmDialog } from './dialog.js';
 
 const LABELS = { push: 'PUSH', pull: 'PULL', legs: 'LEGS' };
@@ -17,8 +18,12 @@ export async function deleteUserExercise(id) {
 const fmtDate = iso => new Date(iso).toLocaleDateString('hr-HR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 /** Ekran vježbe koji izlazi zdesna. onClose se zove kad se zatvori (osvježi mrežu). */
+let opening = false;
 export async function openExerciseDetail(ex, { onClose } = {}) {
-  const weights = (await getWeights(ex.id)).sort((a, b) => a.date.localeCompare(b.date));
+  if (opening || isScreenOpen()) return; // brzi dvostruki dodir = jedan ekran
+  opening = true;
+  let weights;
+  try { weights = (await getWeights(ex.id)).sort((a, b) => a.date.localeCompare(b.date)); } finally { opening = false; }
   const kg = currentKg(weights);
   const anim = POSES[ex.animation];
   const s = openScreen();
@@ -80,7 +85,8 @@ function renderHistory(c, weights) {
     .map(w => `<li><span>${fmtDate(w.date)}</span><span>${formatKg(w.kg)}</span></li>`).join('');
 }
 
-function chartSvg(weights) {
+function chartSvg(all) {
+  const weights = thinPoints(all, 60);
   const W = 300, H = 110, P = 10;
   const ys = weights.map(w => w.kg);
   const min = Math.min(...ys), max = Math.max(...ys), span = max - min || 1;

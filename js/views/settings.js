@@ -3,6 +3,8 @@ import { buildBackup, parseBackup, exportUserExercises } from '../logic/backup.j
 import { getExercises } from './exercises.js';
 import { confirmDialog, toast } from './dialog.js';
 
+const ACTIVE = 'activeWorkout';
+const readActive = () => { try { return JSON.parse(localStorage.getItem(ACTIVE) ?? 'null'); } catch { return null; } };
 const today = () => new Date().toISOString().slice(0, 10);
 
 async function shareOrDownload(name, text, type) {
@@ -29,7 +31,7 @@ export async function render(c) {
     </section>
     <section class="settings glass">
       <h3>Backup</h3>
-      <p>Sve vježbe, težine, treninzi (${workouts.length}) i slike (${photos.length}) u jednoj datoteci. Spremi je negdje sigurno (Drive, računalo).</p>
+      <p>Sve vježbe, težine, treninzi (${workouts.length}) i slike (${photos.length})${readActive() ? ', uključujući trening u tijeku,' : ''} u jednoj datoteci. Spremi je negdje sigurno (Drive, računalo).</p>
       <div class="row-btns" style="margin-top:10px">
         <button class="btn primary press" data-backup>Napravi backup</button>
         <label class="btn ghost glass press file-btn">Vrati backup<input type="file" accept=".json,application/json" hidden></label>
@@ -44,7 +46,7 @@ export async function render(c) {
   c.querySelector('[data-backup]').addEventListener('click', async () => {
     const [exercises, weights] = await Promise.all([db.getAll('exercises'), db.getAll('weights')]);
     const ph = await Promise.all((await db.getAll('photos')).map(async p => ({ id: p.id, date: p.date, dataUrl: await blobToDataUrl(p.blob) })));
-    await shareOrDownload(`gym-backup-${today()}.json`, buildBackup({ exercises, weights, workouts: await db.getAll('workouts'), photos: ph }), 'application/json');
+    await shareOrDownload(`gym-backup-${today()}.json`, buildBackup({ exercises, weights, workouts: await db.getAll('workouts'), photos: ph, activeWorkout: readActive() }), 'application/json');
   });
 
   c.querySelector('input[type=file]').addEventListener('change', async e => {
@@ -61,11 +63,14 @@ export async function render(c) {
       msg.textContent = 'Slike u backupu su oštećene – ništa nije promijenjeno';
       return;
     }
-    await db.clearAll();
-    for (const x of r.data.exercises) await db.put('exercises', x);
-    for (const x of r.data.weights) await db.put('weights', x);
-    for (const x of r.data.workouts) await db.put('workouts', x);
-    for (const x of photosIn) await db.put('photos', x);
+    try {
+      await db.replaceAll({ ...r.data, photos: photosIn });
+      if (r.data.activeWorkout) localStorage.setItem(ACTIVE, JSON.stringify(r.data.activeWorkout));
+      else localStorage.removeItem(ACTIVE);
+    } catch {
+      msg.textContent = 'Vraćanje nije uspjelo – stari podaci su ostali kakvi su bili';
+      return;
+    }
     await render(c);
     toast('Backup vraćen');
   });

@@ -15,3 +15,8 @@ test('fitWithin', () => {
   assert.deepEqual(fitWithin(4000, 3000), { width: 1080, height: 810 });
   assert.deepEqual(fitWithin(800, 600), { width: 800, height: 600 });
 });
+
+test('fitWithin never returns a zero side', () => {
+  assert.deepEqual(fitWithin(10000, 2), { width: 1080, height: 1 });
+  assert.deepEqual(fitWithin(2, 10000), { width: 1, height: 1080 });
+});

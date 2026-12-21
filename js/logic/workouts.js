@@ -1,7 +1,15 @@
 import { sortExercises } from './exercises.js';
 import { parseKg } from './weights.js';
 
-const fmtKg = kg => (kg == null ? '' : ` @ ${kg} kg`);
+const fmtKg = kg => (kg == null ? '' : ` @ ${String(kg).replace('.', ',')} kg`);
+
+/** Hrvatski oblik riječi uz broj: plural(n, 'vježba', 'vježbe', 'vježbi'). */
+export function plural(n, one, few, many) {
+  const d = n % 10, h = n % 100;
+  if (d === 1 && h !== 11) return one;
+  if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return few;
+  return many;
+}
 
 /** Sve vježbe odabranog dana kao prazni unosi; serije se dodaju tek kad korisnik otvori vježbu. */
 export function planEntries(exercises, day, workouts) {
@@ -35,11 +43,34 @@ export function cleanEntries(entries) {
       exerciseId: e.exerciseId,
       name: e.name,
       sets: e.sets
-        .map(s => ({ reps: parseInt(s.reps, 10), kg: parseKg(s.kg) }))
-        .filter(s => Number.isInteger(s.reps) && s.reps > 0),
+        .filter(s => filled(s.reps) && !setProblem(s))
+        .map(s => ({ reps: parseReps(s.reps), kg: parseKg(s.kg) })),
     }))
     .filter(e => e.sets.length);
 }
+
+export const MAX_REPS = 200;
+
+/** Ponavljanja: samo cijeli broj 1–200 ("8-10" i "8.7" nisu ispravni). */
+export function parseReps(text) {
+  const s = String(text ?? '').trim();
+  if (!/^\d+$/.test(s)) return null;
+  const n = Number(s);
+  return n >= 1 && n <= MAX_REPS ? n : null;
+}
+
+const filled = v => String(v ?? '').trim() !== '';
+
+/** Što u seriji ne valja: 'reps', 'kg' ili null. Serija bez ponavljanja još nije upisana i ne smeta. */
+export function setProblem(s) {
+  if (!filled(s.reps)) return null;
+  if (parseReps(s.reps) == null) return 'reps';
+  if (filled(s.kg) && parseKg(s.kg) == null) return 'kg';
+  return null;
+}
+
+/** Broj serija koje se ne mogu spremiti (prije cleanEntries). */
+export const invalidSets = entries => entries.reduce((n, e) => n + e.sets.filter(setProblem).length, 0);
 
 export function formatSets(sets) {
   if (!sets?.length) return '';

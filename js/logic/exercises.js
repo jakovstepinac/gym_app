@@ -20,7 +20,7 @@ export function groupExercises(merged, category) {
 }
 
 export function normalizeName(name) {
-  return String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  return String(name ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
 /** Spaja vježbe iz koda s korisnikovima po imenu. Korisnikov id ostaje (na njega su vezane težine). */

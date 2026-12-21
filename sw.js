@@ -1,6 +1,6 @@
 ﻿// Povećaj CACHE_VERSION pri svakom ažuriranju aplikacije.
 // SW kešira samo datoteke aplikacije; podaci (IndexedDB) se nikad ne diraju.
-const CACHE_VERSION = 'gym-v7';
+const CACHE_VERSION = 'gym-v8';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/theme.css', 'css/components.css',
@@ -14,13 +14,14 @@ const FILES = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE_VERSION).then(c => c.addAll(FILES)));
+  // cache: 'reload' = mimo HTTP predmemorije preglednika, inače nova verzija može spremiti stare datoteke
+  e.waitUntil(caches.open(CACHE_VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE_VERSION).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('gym-') && k !== CACHE_VERSION).map(k => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

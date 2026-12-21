@@ -1,7 +1,11 @@
+export const MAX_KG = 1000;
+
 export function parseKg(text) {
-  const s = String(text ?? '').trim().replace(',', '.');
-  if (!/^\d+(\.\d+)?$/.test(s)) return null;
-  return Math.round(Number(s) * 100) / 100;
+  // prihvaća "60", "62,5", "60,", ",5", "60 kg"; najviše 1000 kg
+  const s = String(text ?? '').trim().replace(/\s*kg$/i, '').replace(',', '.');
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return null;
+  const kg = Math.round(Number(s) * 100) / 100;
+  return kg <= MAX_KG ? kg : null;
 }
 
 export function stepKg(kg, delta) {
@@ -22,5 +26,5 @@ export function seedWeights(exercises, existing, date) {
 }
 
 export function formatKg(kg) {
-  return kg == null ? '—' : `${kg} kg`;
+  return kg == null ? '—' : `${String(kg).replace('.', ',')} kg`;
 }

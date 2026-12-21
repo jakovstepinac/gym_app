@@ -30,6 +30,22 @@ test('currentKg', () => {
 });
 
 test('formatKg', () => {
-  assert.equal(formatKg(62.5), '62.5 kg');
+  assert.equal(formatKg(62.5), '62,5 kg');
   assert.equal(formatKg(null), '—');
+});
+
+test('parseKg accepts common typing and rejects nonsense', () => {
+  assert.equal(parseKg('60,'), 60);
+  assert.equal(parseKg(',5'), 0.5);
+  assert.equal(parseKg('60 kg'), 60);
+  assert.equal(parseKg('60kg'), 60);
+  assert.equal(parseKg('7.5'), 7.5);
+  assert.equal(parseKg('99999'), null);
+  assert.equal(parseKg('1000'), 1000);
+  assert.equal(parseKg('6,0,5'), null);
+});
+
+test('formatKg uses a decimal comma', () => {
+  assert.equal(formatKg(7.5), '7,5 kg');
+  assert.equal(formatKg(60), '60 kg');
 });

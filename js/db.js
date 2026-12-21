@@ -20,13 +20,23 @@ function open() {
   return dbPromise;
 }
 
-async function run(store, mode, fn) {
+// Jedna transakcija; završava uspjehom ili greškom, nikad ne visi (onabort: npr. puna memorija).
+async function run(stores, mode, fn) {
   const db = await open();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(store, mode);
-    const req = fn(tx.objectStore(store));
+    const tx = db.transaction(stores, mode);
+    const fail = () => reject(tx.error ?? new Error('Transakcija prekinuta'));
+    tx.onerror = fail;
+    tx.onabort = fail;
+    let req;
+    try {
+      req = Array.isArray(stores) ? fn(tx) : fn(tx.objectStore(stores));
+    } catch (e) {
+      try { tx.abort(); } catch {}
+      reject(e);
+      return;
+    }
     tx.oncomplete = () => resolve(req?.result);
-    tx.onerror = () => reject(tx.error);
   });
 }
 
@@ -40,7 +50,14 @@ export const db = {
     const rows = await this.getAllByIndex(store, index, key);
     await run(store, 'readwrite', s => { rows.forEach(r => s.delete(r.id)); });
   },
-  async clearAll() {
-    for (const s of STORES) await run(s, 'readwrite', st => st.clear());
+  /** Zamijeni sve podatke odjednom: ako bilo koji upis ne uspije, ostaju stari podaci. */
+  replaceAll(data) {
+    return run(STORES, 'readwrite', tx => {
+      for (const s of STORES) {
+        const st = tx.objectStore(s);
+        st.clear();
+        for (const x of data[s] ?? []) st.put(x);
+      }
+    });
   },
 };

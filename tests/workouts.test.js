@@ -64,3 +64,45 @@ test('lastResult skips entries with no sets', () => {
   ];
   assert.equal(lastResult(ws, 'x').date, '2026-12-01T10:00:00Z');
 });
+
+import { parseReps, setProblem, invalidSets } from '../js/logic/workouts.js';
+
+test('parseReps', () => {
+  assert.equal(parseReps('8'), 8);
+  assert.equal(parseReps(' 12 '), 12);
+  assert.equal(parseReps('8-10'), null);
+  assert.equal(parseReps('8.7'), null);
+  assert.equal(parseReps('0'), null);
+  assert.equal(parseReps('9999'), null);
+  assert.equal(parseReps(''), null);
+});
+
+test('setProblem marks what cannot be saved', () => {
+  assert.equal(setProblem({ reps: '8', kg: '60' }), null);
+  assert.equal(setProblem({ reps: '', kg: '60' }), null); // još neupisana serija (unaprijed upisana kilaža)
+  assert.equal(setProblem({ reps: '', kg: '' }), null);
+  assert.equal(setProblem({ reps: '8-10', kg: '60' }), 'reps');
+  assert.equal(setProblem({ reps: '8', kg: '-5' }), 'kg');
+  assert.equal(setProblem({ reps: '8', kg: '60kg' }), null);
+  assert.equal(setProblem({ reps: '8', kg: '' }), null);
+  assert.equal(invalidSets([{ name: 'A', sets: [{ reps: '8', kg: '60' }, { reps: '8', kg: 'puno' }] }]), 1);
+});
+
+test('cleanEntries uses the same rules (no silent loss)', () => {
+  const out = cleanEntries([{ exerciseId: 'a', name: 'A', sets: [{ reps: '8', kg: '60,' }, { reps: '10', kg: '60 kg' }] }]);
+  assert.deepEqual(out[0].sets, [{ reps: 8, kg: 60 }, { reps: 10, kg: 60 }]);
+});
+
+import { plural } from '../js/logic/workouts.js';
+
+test('plural follows Croatian rules', () => {
+  const v = n => `${n} ${plural(n, 'vježba', 'vježbe', 'vježbi')}`;
+  assert.deepEqual([1, 2, 4, 5, 11, 12, 21, 22, 25, 101, 112].map(v),
+    ['1 vježba', '2 vježbe', '4 vježbe', '5 vježbi', '11 vježbi', '12 vježbi', '21 vježba', '22 vježbe', '25 vježbi', '101 vježba', '112 vježbi']);
+  const s = n => plural(n, 'serija', 'serije', 'serija');
+  assert.deepEqual([22, 23, 24, 14].map(s), ['serije', 'serije', 'serije', 'serija']);
+});
+
+test('kg shown with a decimal comma', () => {
+  assert.equal(formatSets([{ reps: 8, kg: 7.5 }]), '1×8 @ 7,5 kg');
+});

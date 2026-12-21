@@ -109,6 +109,7 @@ const ease = t => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 /** Animira naprijed-natrag kroz frames. Vraća stop funkciju. */
 export function animateStickman(svg, anim, durationMs = 2400) {
   const draw = setup(svg, anim);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { draw(anim.frames[0]); return () => {}; }
   const frames = [...anim.frames, ...anim.frames.slice(1, -1).reverse()];
   const total = durationMs * (anim.frames.length > 2 ? 2 : 1);
   const seg = total / frames.length;

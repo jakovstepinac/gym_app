@@ -52,3 +52,21 @@ test('weightGains: change from first to latest entry, biggest first, ignores unc
     { id: 'b', name: 'B', from: 20, to: 22.5, diff: 2.5, pct: 12.5 },
   ]);
 });
+
+import { thinPoints } from '../js/logic/stats.js';
+
+test('weightGains from 0 kg has no percentage instead of 0 %', () => {
+  const g = weightGains([{ id: 'a', name: 'A' }], [
+    { exerciseId: 'a', kg: 0, date: '2026-01-01' }, { exerciseId: 'a', kg: 20, date: '2026-02-01' }]);
+  assert.equal(g[0].diff, 20);
+  assert.equal(g[0].pct, null);
+});
+
+test('thinPoints keeps first, last and at most max points', () => {
+  const list = Array.from({ length: 300 }, (_, i) => i);
+  const t = thinPoints(list, 60);
+  assert.ok(t.length <= 60);
+  assert.equal(t[0], 0);
+  assert.equal(t.at(-1), 299);
+  assert.deepEqual(thinPoints([1, 2, 3], 60), [1, 2, 3]);
+});

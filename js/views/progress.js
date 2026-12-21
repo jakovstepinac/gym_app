@@ -1,6 +1,6 @@
 ﻿import { db } from '../db.js';
 import { needsPhotoReminder, fitWithin } from '../logic/progress.js';
-import { confirmDialog } from './dialog.js';
+import { confirmDialog, toast } from './dialog.js';
 import { backStack } from '../back.js';
 import { slideSwap, reducedMotion } from '../motion.js';
 import { monthCount, weekStreak, weeklyCounts, splitCounts, setsInMonth, weightGains } from '../logic/stats.js';
@@ -100,7 +100,7 @@ async function renderStats(c) {
       ${gains.length ? `<ul class="gains">${gains.map(g => `
         <li><span class="g-name">${escapeHtml(g.name)}</span>
           <span class="g-kg">${fmtKg(g.from)} → ${fmtKg(g.to)}</span>
-          <span class="g-pct ${g.diff < 0 ? 'down' : ''}">${g.diff > 0 ? '+' : ''}${String(g.pct).replace('.', ',')}%</span></li>`).join('')}</ul>`
+          <span class="g-pct ${g.diff < 0 ? 'down' : ''}">${g.pct == null ? 'novo' : `${g.diff > 0 ? '+' : ''}${String(g.pct).replace('.', ',')}%`}</span></li>`).join('')}</ul>`
       : '<p class="muted">Kad promijeniš težinu na nekoj vježbi, ovdje vidiš koliko si napredovao.</p>'}
     </section>`;
 
@@ -139,7 +139,8 @@ async function renderPhotos(c) {
   c.querySelector('input[type=file]').addEventListener('change', async e => {
     const file = e.target.files[0];
     if (!file) return;
-    const blob = await resizeImage(file);
+    let blob;
+    try { blob = await resizeImage(file); if (!blob) throw new Error(); } catch { toast('Ova slika se ne može učitati'); return; }
     await db.put('photos', { id: crypto.randomUUID(), date: new Date().toISOString(), blob });
     renderPhotos(c);
   });
