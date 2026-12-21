@@ -2,6 +2,7 @@ import { db } from '../db.js';
 import { buildBackup, parseBackup, exportUserExercises } from '../logic/backup.js';
 import { getExercises } from './exercises.js';
 import { confirmDialog, toast } from './dialog.js';
+import { DAILY_KEY, loadDaily } from './daily.js';
 
 const ACTIVE = 'activeWorkout';
 const readActive = () => { try { return JSON.parse(localStorage.getItem(ACTIVE) ?? 'null'); } catch { return null; } };
@@ -31,7 +32,7 @@ export async function render(c) {
     </section>
     <section class="settings glass">
       <h3>Backup</h3>
-      <p>Sve vježbe, težine, treninzi (${workouts.length}) i slike (${photos.length})${readActive() ? ', uključujući trening u tijeku,' : ''} u jednoj datoteci. Spremi je negdje sigurno (Drive, računalo).</p>
+      <p>Sve vježbe, težine, dnevni streak, treninzi (${workouts.length}) i slike (${photos.length})${readActive() ? ', uključujući trening u tijeku,' : ''} u jednoj datoteci. Spremi je negdje sigurno (Drive, računalo).</p>
       <div class="row-btns" style="margin-top:10px">
         <button class="btn primary press" data-backup>Napravi backup</button>
         <label class="btn ghost glass press file-btn">Vrati backup<input type="file" accept=".json,application/json" hidden></label>
@@ -46,7 +47,7 @@ export async function render(c) {
   c.querySelector('[data-backup]').addEventListener('click', async () => {
     const [exercises, weights] = await Promise.all([db.getAll('exercises'), db.getAll('weights')]);
     const ph = await Promise.all((await db.getAll('photos')).map(async p => ({ id: p.id, date: p.date, dataUrl: await blobToDataUrl(p.blob) })));
-    await shareOrDownload(`gym-backup-${today()}.json`, buildBackup({ exercises, weights, workouts: await db.getAll('workouts'), photos: ph, activeWorkout: readActive() }), 'application/json');
+    await shareOrDownload(`gym-backup-${today()}.json`, buildBackup({ exercises, weights, workouts: await db.getAll('workouts'), photos: ph, activeWorkout: readActive(), daily: loadDaily() }), 'application/json');
   });
 
   c.querySelector('input[type=file]').addEventListener('change', async e => {
@@ -67,6 +68,7 @@ export async function render(c) {
       await db.replaceAll({ ...r.data, photos: photosIn });
       if (r.data.activeWorkout) localStorage.setItem(ACTIVE, JSON.stringify(r.data.activeWorkout));
       else localStorage.removeItem(ACTIVE);
+      if (r.data.daily) localStorage.setItem(DAILY_KEY, JSON.stringify(r.data.daily));
     } catch {
       msg.textContent = 'Vraćanje nije uspjelo – stari podaci su ostali kakvi su bili';
       return;

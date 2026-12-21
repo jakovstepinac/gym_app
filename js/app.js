@@ -154,6 +154,14 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && document.querySelector(':is(.sheet, .screen, .viewer, .dialog-wrap):not(.closing)')) history.back();
 });
 
+// Novi dan dok je aplikacija otvorena u pozadini: osvježi streak i statistiku.
+let shownDay = new Date().toDateString();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || new Date().toDateString() === shownDay) return;
+  shownDay = new Date().toDateString();
+  refresh('workout'); refresh('progress');
+});
+
 // Neuspjelo spremanje (npr. puna memorija) ne smije proći tiho.
 window.addEventListener('unhandledrejection', () => toast('Nešto nije uspjelo – promjena možda nije spremljena'));
 

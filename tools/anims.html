@@ -25,7 +25,7 @@
     // ?strip = svaka vježba u jednom redu, 6 trenutaka kroz pokret (od, do = dio popisa)
     if (q.has('strip')) {
       wrap.style.cssText = 'display:block';
-      const list = BUILTIN_EXERCISES.slice(Number(q.get('from') ?? 0), Number(q.get('to') ?? 99));
+      const list = q.get('ids') ? q.get('ids').split(',').map(id => ({ name: id, animation: id })) : BUILTIN_EXERCISES.slice(Number(q.get('from') ?? 0), Number(q.get('to') ?? 99));
       for (const e of list) {
         const anim = POSES[e.animation];
         const n = anim.frames.length;

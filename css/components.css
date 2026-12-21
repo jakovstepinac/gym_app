@@ -270,3 +270,57 @@ button.pick { text-align: left; width: 100%; }
 /* --- prazna stanja --- */
 .empty-state { margin-top: 14px; padding: 30px 22px; border-radius: var(--radius); text-align: center; color: var(--muted); }
 .empty-state strong { display: block; color: var(--text); font-size: 18px; margin-bottom: 6px; }
+
+/* --- dnevni izazov --- */
+.daily { margin-top: 14px; border-radius: var(--radius); padding: 16px; animation: card-in .5s var(--ease) both; animation-delay: 60ms; }
+.daily-top { display: flex; align-items: center; gap: 12px; }
+.daily-flame { width: 50px; height: 50px; flex: none; border-radius: 16px; display: grid; place-items: center; background: rgba(255,255,255,.06); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); }
+.daily-flame svg { width: 28px; height: 28px; fill: rgba(244,244,245,.35); transition: fill .3s, filter .3s; }
+.daily.is-done .daily-flame { background: radial-gradient(circle at 50% 70%, rgba(255,120,60,.35), rgba(255,45,61,.12)); }
+.daily.is-done .daily-flame svg { fill: #ff5a3c; filter: drop-shadow(0 0 8px rgba(255,90,60,.8)); }
+.daily-count { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 8px; }
+.daily-count strong { font-size: 34px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.daily-count span { font-weight: 700; }
+.daily-count small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; margin-top: 4px; }
+.daily-edit { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.06); }
+.daily-edit svg { width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.daily-week { display: flex; justify-content: space-between; margin: 16px 2px 12px; }
+.daily-week span { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--muted); width: 32px; }
+.daily-week i { width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.daily-week .done i { background: var(--red); box-shadow: 0 0 12px rgba(255,45,61,.55); }
+.daily-week .today { color: var(--text); }
+.daily-week .today i { box-shadow: inset 0 0 0 2px var(--red); }
+.daily-week .today.done i { box-shadow: 0 0 0 3px rgba(255,45,61,.3), 0 0 14px rgba(255,45,61,.6); }
+.daily-week .future i { opacity: .45; }
+.daily-list { display: grid; gap: 8px; }
+.daily-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border-radius: 18px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); text-align: left; transition: background .25s, box-shadow .25s; }
+.daily-icon { width: 64px; height: 48px; padding: 4px; flex: none; border-radius: 12px; background: rgba(0,0,0,.35); }
+.daily-name { flex: 1; font-weight: 700; }
+.daily-name small { display: block; font-weight: 500; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.daily-check { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); transition: background .25s, box-shadow .25s, transform .3s var(--spring); }
+.daily-check svg { width: 18px; height: 18px; fill: none; stroke: rgba(244,244,245,.4); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.daily-check svg path[d^="M8"] { fill: rgba(244,244,245,.6); stroke: none; }
+.daily-row.done { background: rgba(255,45,61,.1); box-shadow: inset 0 0 0 1px rgba(255,45,61,.35); }
+.daily-row.done .daily-check { background: var(--red); box-shadow: 0 0 12px rgba(255,45,61,.6); animation: pop-in .35s var(--spring); }
+.daily-row.done .daily-check svg { stroke: #fff; }
+.daily-msg { margin: 12px 4px 0; font-size: 13px; color: var(--muted); text-align: center; }
+.daily.celebrate .daily-flame { animation: flame-pop .7s var(--spring); }
+@keyframes flame-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.25) rotate(-6deg); } 100% { transform: none; } }
+/* štoperica za plank */
+.timer-sheet { text-align: center; }
+.timer-anim { width: min(100%, 280px); height: 120px; margin: 4px auto 0; display: block; }
+.timer-time { font-size: 64px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.1; }
+.timer-sheet.running .timer-time { color: var(--red); text-shadow: 0 0 24px rgba(255,45,61,.45); }
+.timer-sheet.finished .timer-time { color: #fff; animation: pop-in .4s var(--spring); }
+.timer-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; margin: 14px 10px 0; }
+.timer-bar i { display: block; height: 100%; background: var(--red); transform-origin: left; transform: scaleX(0); transition: transform .2s linear; }
+/* ciljevi */
+.sheet-note { color: var(--muted); font-size: 13px; margin: -4px 0 14px; }
+.target-row { display: flex; align-items: center; gap: 12px; }
+.target-row span { flex: 1; font-weight: 700; }
+.target-row small { display: block; font-weight: 500; color: var(--muted); font-size: 12px; }
+.target-row .field { width: 110px; text-align: center; font-weight: 800; font-size: 18px; }
+.settled .daily .daily-row.just.done .daily-check { animation: pop-in .35s var(--spring) !important; }
+.settled .daily.celebrate .daily-flame { animation: flame-pop .7s var(--spring) !important; }
+/* poruka iznad otvorene ploče, da ne prekriva polja */
+body:has(.sheet:not(.closing)) .toast { bottom: auto; top: calc(var(--safe-t) + 14px); }

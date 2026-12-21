@@ -66,3 +66,15 @@ test('backup carries the workout in progress', () => {
   const bad = JSON.parse(buildBackup({ exercises: [], weights: [], workouts: [], photos: [], activeWorkout: { id: 'a' } }));
   assert.equal(parseBackup(JSON.stringify(bad)).ok, false);
 });
+
+test('backup carries the daily challenge', () => {
+  const daily = { targets: { sklekovi: 30, plank: 90, zgibovi: 10 }, log: { '2026-12-20': ['sklekovi', 'plank', 'zgibovi'] } };
+  const r = parseBackup(buildBackup({ exercises: [], weights: [], workouts: [], photos: [], daily }));
+  assert.deepEqual(r.data.daily, daily);
+  assert.equal(parseBackup(buildBackup({ exercises: [], weights: [], workouts: [], photos: [] })).data.daily, null);
+  // oštećen dnevni dio se popravi (nepoznato izbaci), ne ruši vraćanje
+  const fixed = parseBackup(buildBackup({ exercises: [], weights: [], workouts: [], photos: [], daily: { targets: { sklekovi: -1 }, log: { x: ['a'] } } }));
+  assert.equal(fixed.ok, true);
+  assert.equal(fixed.data.daily.targets.sklekovi, 20);
+  assert.deepEqual(fixed.data.daily.log, {});
+});

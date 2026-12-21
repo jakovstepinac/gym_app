@@ -7,6 +7,7 @@ import { getExercises, exerciseCard, segmented, groupedGrid, replayCascade, LABE
 import { getWeights, escapeHtml } from './weight-sheet.js';
 import { openSheet } from './sheet.js';
 import { confirmDialog, toast } from './dialog.js';
+import { renderDaily } from './daily.js';
 import { haptic } from '../motion.js';
 
 const KEY = 'activeWorkout';
@@ -45,6 +46,7 @@ export async function render(c) {
       <span class="start-icon"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span>
       <span><strong>Započni trening</strong><small>Vježbe biraš usput, kako su mašine slobodne</small></span>
     </button>
+    <div data-daily></div>
     <h3 class="list-title">Povijest</h3>
     ${workouts.length ? '' : '<div class="empty-state glass"><strong>Još nema treninga</strong>Završeni treninzi pojavit će se ovdje.</div>'}
     <div class="list">${workouts.map((w, i) => `
@@ -53,6 +55,7 @@ export async function render(c) {
         <span class="row-main">${fmtDate(w.date)}</span>
         <span class="row-sub">${w.entries.length} vj.</span>
       </button>`).join('')}</div>`;
+  renderDaily(c.querySelector('[data-daily]'));
   c.querySelector('[data-start]').addEventListener('click', () => {
     haptic(12);
     saveActive({ id: crypto.randomUUID(), date: new Date().toISOString(), entries: [] });

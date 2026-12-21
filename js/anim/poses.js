@@ -279,4 +279,33 @@ export const POSES = {
     parts: [{ type: 'plate', at: 'rFinger', r: 4.5, front: true }],
     frames: [wristA, same(wristA, { ha: -40 })],
   },
+  // ===== Dnevni izazov (doma, bez sprava) =====
+  // sklek: tijelo ravno, okreće se oko stopala; šake ostaju na podu
+  sklekovi: {
+    bend: { ...SIDE, la: -1, ra: -1 },
+    machine: [],
+    frames: [
+      { hip: [40.1, 76.7], t: -27, lh: [64, 93], rh: [65, 93], lf: [8, 93], rf: [9, 93] },
+      { hip: [43.4, 86.8], t: -10, lh: [64, 93], rh: [65, 93], lf: [8, 93], rf: [9, 93] },
+    ],
+  },
+  // plank na podlakticama: laktovi ispod ramena, tijelo ravno (lagano disanje)
+  plank: {
+    bend: { ...SIDE, la: -1, ra: -1 },
+    machine: [],
+    frames: [
+      { hip: [43.1, 84.9], t: -13, lh: [82, 93], rh: [83, 93], lf: [8, 93], rf: [9, 93] },
+      { hip: [43.1, 85.4], t: -12.4, lh: [82, 93], rh: [83, 93], lf: [8, 93], rf: [9, 93] },
+    ],
+  },
+  // zgib sprijeda: široki hvat, brada iznad šipke
+  zgibovi: {
+    bend: { la: -1, ra: 1, ll: 1, rl: -1 },
+    front: true,
+    machine: [line(18, 8, 82, 8, 'metal', 2.4), line(20, 8, 20, 94), line(80, 8, 80, 94)],
+    frames: [
+      { hip: [50, 58], t: -90, lh: [36, 8], rh: [64, 8], lf: [47, 92], rf: [53, 92] },
+      { hip: [50, 40], t: -90, lh: [36, 8], rh: [64, 8], lf: [47, 74], rf: [53, 74] },
+    ],
+  },
 };
