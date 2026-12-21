@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <title>Pregled animacija</title>
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <style>
+    body { padding: 12px; }
+    .wrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+    figure { margin: 0; background: #111; border-radius: 12px; padding: 6px; }
+    figcaption { font-size: 12px; text-align: center; color: #aaa; }
+    svg { width: 100%; aspect-ratio: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap"></div>
+  <script type="module">
+    import { BUILTIN_EXERCISES } from '../js/data/builtin-exercises.js';
+    import { POSES } from '../js/anim/poses.js';
+    import { animateStickman, drawStickman } from '../js/anim/stickman.js';
+    const frame = new URLSearchParams(location.search).get('f');
+    const wrap = document.querySelector('.wrap');
+    for (const e of BUILTIN_EXERCISES) {
+      const fig = document.createElement('figure');
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      fig.append(svg, Object.assign(document.createElement('figcaption'), { textContent: e.name }));
+      wrap.append(fig);
+      const anim = POSES[e.animation];
+      if (frame != null) drawStickman(svg, anim, Math.min(Number(frame), anim.frames.length - 1));
+      else animateStickman(svg, anim);
+    }
+  </script>
+</body>
+</html>

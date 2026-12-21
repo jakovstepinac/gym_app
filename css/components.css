@@ -18,11 +18,17 @@ main { padding: 6px 16px calc(var(--safe-b) + 120px); }
 .segmented button.active { color: #fff; }
 .seg-thumb { position: absolute; top: 5px; left: 5px; height: 38px; width: calc((100% - 10px) / 3); border-radius: 17px; background: var(--red); box-shadow: 0 0 20px rgba(255,45,61,.45), inset 0 1px 0 rgba(255,255,255,.35); transition: transform .45s var(--spring); }
 
+/* --- podgrupe --- */
+.group-title { margin: 22px 6px 10px; font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 10px; animation: card-in .5s var(--ease) both; animation-delay: calc(var(--i) * 45ms); }
+.group-title::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(255,45,61,.45), transparent); }
+.groups > .group-title:first-child { margin-top: 4px; }
+.add-grid { margin-top: 14px; }
+
 /* --- mreža kartica --- */
 .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
 .card { position: relative; aspect-ratio: 1 / 1.08; border-radius: var(--radius); display: flex; flex-direction: column; align-items: center; padding: 14px 12px 12px; text-align: center; animation: card-in .5s var(--ease) both; animation-delay: calc(var(--i) * 45ms); }
 @keyframes card-in { from { opacity: 0; transform: translateY(18px) scale(.96); } }
-.card .icon { width: 72%; flex: 1; min-height: 0; }
+.card .icon { width: 86%; flex: 1; min-height: 0; }
 .card .name { font-weight: 700; font-size: 15px; margin: 4px 0 10px; line-height: 1.15; }
 .card.add { justify-content: center; gap: 8px; color: var(--muted); border-style: dashed; }
 .card.add .plus { font-size: 44px; font-weight: 200; color: var(--red); line-height: 1; }
@@ -33,11 +39,25 @@ main { padding: 6px 16px calc(var(--safe-b) + 120px); }
 .weight-pill.empty { color: var(--muted); }
 
 /* --- stickman --- */
-.sm-bone { stroke: #f4f4f5; stroke-width: 4; stroke-linecap: round; }
+.sm-bone { stroke: #f4f4f5; stroke-width: 3.6; stroke-linecap: round; }
 .sm-back { stroke: rgba(244,244,245,.45); }
 .sm-head { fill: #f4f4f5; }
-.sm-plate { fill: var(--red); stroke: #fff; stroke-width: 1.2; filter: drop-shadow(0 0 4px rgba(255,45,61,.8)); }
-.sm-props { fill: rgba(255,255,255,.22); }
+.sm-floor { fill: rgba(255,255,255,.16); }
+/* sprave u stilu Technogyma: antracit okvir, srebrni detalji, crni jastuci */
+.sm-frame { stroke: #4b4b53; stroke-width: 3; stroke-linecap: round; }
+.sm-thin { stroke: #4b4b53; stroke-width: 1.8; stroke-linecap: round; }
+.sm-metal { stroke: #a7a7b0; stroke-width: 1.4; fill: #a7a7b0; stroke-linecap: round; }
+.sm-pad { fill: #141416; stroke: #3f3f47; stroke-width: 1; }
+.sm-padline { stroke: #141416; stroke-linecap: round; filter: drop-shadow(0 0 .6px #5a5a62); }
+.sm-body { fill: #2c2c31; stroke: #4b4b53; stroke-width: .8; }
+.sm-rod { stroke: #8a8a93; stroke-width: .8; }
+.sm-plate-s { fill: #2a2a2f; stroke: #55555d; stroke-width: .4; }
+.sm-plate-m { fill: var(--red); stroke: #ff8590; stroke-width: .4; }
+.sm-lever { stroke: #64646d; stroke-width: 2.6; stroke-linecap: round; }
+.sm-roller { fill: #141416; stroke: #5a5a62; stroke-width: 1; }
+.sm-cable { stroke: #d2d2d8; stroke-width: .7; }
+.sm-grip { fill: #c9c9d0; }
+.sm-db, .sm-weight { fill: var(--red); stroke: #fff; stroke-width: 1; filter: drop-shadow(0 0 3px rgba(255,45,61,.7)); }
 
 /* --- ekran vježbe --- */
 .detail { border-radius: 30px; padding: 16px; }

@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseKg, stepKg, currentKg, formatKg } from '../js/logic/weights.js';
+import { parseKg, stepKg, currentKg, formatKg, seedWeights } from '../js/logic/weights.js';
+
+test('seedWeights adds starting weight only where none exists', () => {
+  const exercises = [{ id: 'a', kg: 60 }, { id: 'b', kg: 40 }, { id: 'c', kg: null }];
+  const existing = [{ id: 'w1', exerciseId: 'b', kg: 42, date: '2026-12-01' }];
+  assert.deepEqual(seedWeights(exercises, existing, '2026-12-21T00:00:00.000Z'),
+    [{ id: 'seed-a', exerciseId: 'a', kg: 60, date: '2026-12-21T00:00:00.000Z' }]);
+});
 
 test('parseKg', () => {
   assert.equal(parseKg('62,5'), 62.5);

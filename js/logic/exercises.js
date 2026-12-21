@@ -1,4 +1,23 @@
 export const CATEGORIES = ['push', 'pull', 'legs'];
+export const GROUPS = {
+  push: ['Prsa', 'Ramena', 'Triceps'],
+  pull: ['Leđa', 'Biceps', 'Podlaktica'],
+  legs: ['Noge', 'Trbuh'],
+};
+export const OWN_GROUP = 'Moje vježbe';
+
+export function sortExercises(list) {
+  return [...list].sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.name.localeCompare(b.name, 'hr'));
+}
+
+/** Vježbe jedne kategorije po podgrupama, u redoslijedu iz GROUPS; vlastite (bez grupe) na kraju. */
+export function groupExercises(merged, category) {
+  const inCat = sortExercises(merged.filter(e => e.category === category));
+  const order = [...GROUPS[category], OWN_GROUP];
+  return order
+    .map(group => ({ group, items: inCat.filter(e => (GROUPS[category].includes(e.group) ? e.group : OWN_GROUP) === group) }))
+    .filter(g => g.items.length);
+}
 
 export function normalizeName(name) {
   return String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -6,7 +25,7 @@ export function normalizeName(name) {
 
 /** Spaja vježbe iz koda s korisnikovima po imenu. Korisnikov id ostaje (na njega su vezane težine). */
 export function mergeExercises(builtin, user) {
-  const byName = new Map(builtin.map(b => [normalizeName(b.name), { ...b, source: 'builtin' }]));
+  const byName = new Map(builtin.map((b, i) => [normalizeName(b.name), { order: i, ...b, source: 'builtin' }]));
   for (const u of user) {
     const key = normalizeName(u.name);
     const b = byName.get(key);

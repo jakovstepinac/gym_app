@@ -1,13 +1,13 @@
 // Povećaj CACHE_VERSION pri svakom ažuriranju aplikacije.
 // SW kešira samo datoteke aplikacije; podaci (IndexedDB) se nikad ne diraju.
-const CACHE_VERSION = 'gym-v1';
+const CACHE_VERSION = 'gym-v2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/theme.css', 'css/components.css',
   'icons/icon-192.png', 'icons/icon-512.png',
   'js/app.js', 'js/db.js',
   'js/data/builtin-exercises.js',
-  'js/anim/poses.js', 'js/anim/stickman.js',
+  'js/anim/poses.js', 'js/anim/solve.js', 'js/anim/stickman.js',
   'js/logic/exercises.js', 'js/logic/weights.js', 'js/logic/workouts.js', 'js/logic/progress.js', 'js/logic/backup.js',
   'js/views/exercises.js', 'js/views/exercise-detail.js', 'js/views/exercise-form.js', 'js/views/sheet.js',
   'js/views/weight-sheet.js', 'js/views/workout.js', 'js/views/progress.js', 'js/views/settings.js',

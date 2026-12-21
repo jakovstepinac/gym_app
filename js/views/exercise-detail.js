@@ -27,7 +27,7 @@ export async function openExerciseDetail(ex, c, { onBack, onChanged }) {
     <article class="detail glass" style="view-transition-name:hero">
       <div class="detail-head">
         <button class="back-btn glass press" aria-label="Natrag"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <div><span class="tag">${LABELS[ex.category]}</span><h2 style="view-transition-name:hero-name">${escapeHtml(ex.name)}</h2></div>
+        <div><span class="tag">${LABELS[ex.category]}${ex.group ? ` · ${escapeHtml(ex.group).toUpperCase()}` : ''}</span><h2 style="view-transition-name:hero-name">${escapeHtml(ex.name)}</h2></div>
       </div>
       <div class="stage" style="view-transition-name:hero-icon">
         ${anim ? '<svg></svg>' : '<div class="no-anim">bez animacije</div>'}

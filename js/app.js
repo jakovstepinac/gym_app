@@ -48,7 +48,7 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
 }));
 document.getElementById('settings-btn').addEventListener('click', () => navigate('settings'));
 
-navigate('exercises');
+exercisesView.seedStartingWeights().catch(() => {}).finally(() => navigate('exercises'));
 
 // Traži trajnu pohranu da preglednik ne obriše podatke kad ponestane mjesta.
 navigator.storage?.persist?.();

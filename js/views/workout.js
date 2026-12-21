@@ -1,5 +1,5 @@
 import { db } from '../db.js';
-import { CATEGORIES } from '../logic/exercises.js';
+import { CATEGORIES, sortExercises } from '../logic/exercises.js';
 import { currentKg, parseKg } from '../logic/weights.js';
 import { lastResult, formatSets } from '../logic/workouts.js';
 import { getExercises } from './exercises.js';
@@ -55,7 +55,7 @@ function pickExercises(all, day, exclude = []) {
     let current = day ?? 'push';
     const box = document.createElement('div');
     const draw = () => {
-      const list = all.filter(e => e.category === current && !exclude.includes(e.id)).sort((a, b) => a.name.localeCompare(b.name, 'hr'));
+      const list = sortExercises(all.filter(e => e.category === current && !exclude.includes(e.id)));
       box.innerHTML = `
         <h3>${day ? 'Dodaj vježbu' : 'Novi trening'}</h3>
         ${day ? '' : `<div class="segmented glass" style="margin:0 0 12px">

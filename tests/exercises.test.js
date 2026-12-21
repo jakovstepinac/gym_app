@@ -1,6 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeName, mergeExercises, validateNewExercise } from '../js/logic/exercises.js';
+import { normalizeName, mergeExercises, validateNewExercise, groupExercises } from '../js/logic/exercises.js';
+
+test('groupExercises orders groups and puts own exercises last', () => {
+  const merged = mergeExercises([
+    { id: 'a', name: 'Pushdown', category: 'push', group: 'Triceps' },
+    { id: 'b', name: 'Chest fly', category: 'push', group: 'Prsa' },
+    { id: 'c', name: 'Push mašina', category: 'push', group: 'Prsa' },
+  ], [{ id: 'u-1', name: 'Dips', category: 'push' }]);
+  const g = groupExercises(merged, 'push');
+  assert.deepEqual(g.map(x => x.group), ['Prsa', 'Triceps', 'Moje vježbe']);
+  assert.deepEqual(g[0].items.map(e => e.id), ['b', 'c']); // redoslijed iz popisa, ne abecedno
+});
 
 const builtin = [{ id: 'bench-press', name: 'Bench Press', category: 'push', instructions: '', mistakes: [], animation: 'benchPress' }];
 
