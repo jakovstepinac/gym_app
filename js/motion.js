@@ -27,6 +27,8 @@ export async function slideSwap(el, dir, update, fromPx = 0) {
 
 /** Kratka vibracija kao u native aplikacijama (Android; drugdje ne radi ništa). */
 export function haptic(ms = 8) {
+  // preglednik dopušta vibraciju tek nakon prvog pravog dodira
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   try { navigator.vibrate?.(ms); } catch {}
 }
 
