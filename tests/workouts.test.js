@@ -1,6 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lastResult, formatSets, planEntries, cleanEntries } from '../js/logic/workouts.js';
+import { lastResult, formatSets, planEntries, cleanEntries, workoutDay, formatDuration } from '../js/logic/workouts.js';
+
+test('workoutDay: category with most logged exercises, ties go to first logged', () => {
+  assert.equal(workoutDay([{ category: 'pull' }, { category: 'push' }, { category: 'push' }]), 'push');
+  assert.equal(workoutDay([{ category: 'legs' }, { category: 'pull' }]), 'legs');
+  assert.equal(workoutDay([]), null);
+});
+
+test('formatDuration shows mm:ss and h:mm:ss', () => {
+  assert.equal(formatDuration(65_000), '1:05');
+  assert.equal(formatDuration(3_725_000), '1:02:05');
+  assert.equal(formatDuration(-5), '0:00');
+});
 
 test('planEntries lists every exercise of the day in screen order, without sets', () => {
   const exercises = [

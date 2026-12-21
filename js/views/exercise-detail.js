@@ -1,13 +1,12 @@
 import { db } from '../db.js';
 import { POSES } from '../anim/poses.js';
-import { animateStickman } from '../anim/stickman.js';
+import { animateStickman, drawStickman } from '../anim/stickman.js';
 import { currentKg, formatKg } from '../logic/weights.js';
-import { setTitle } from '../app.js';
 import { openWeightSheet, getWeights, countTo, escapeHtml } from './weight-sheet.js';
 import { openExerciseForm } from './exercise-form.js';
-import { backStack } from '../back.js';
+import { openScreen, screenHead } from './screen.js';
+import { confirmDialog } from './dialog.js';
 
-let stopAnim = () => {};
 const LABELS = { push: 'PUSH', pull: 'PULL', legs: 'LEGS' };
 
 export async function deleteUserExercise(id) {
@@ -17,22 +16,19 @@ export async function deleteUserExercise(id) {
 
 const fmtDate = iso => new Date(iso).toLocaleDateString('hr-HR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-export async function openExerciseDetail(ex, c, { onBack, onChanged }) {
-  dropDetail();
-  setTitle('');
+/** Ekran vježbe koji izlazi zdesna. onClose se zove kad se zatvori (osvježi mrežu). */
+export async function openExerciseDetail(ex, { onClose } = {}) {
   const weights = (await getWeights(ex.id)).sort((a, b) => a.date.localeCompare(b.date));
   const kg = currentKg(weights);
   const anim = POSES[ex.animation];
+  const s = openScreen();
+  const c = s.el;
+  const tag = `${LABELS[ex.category]}${ex.group ? ` · ${escapeHtml(ex.group).toUpperCase()}` : ''}`;
 
   c.innerHTML = `
-    <article class="detail glass" style="view-transition-name:hero">
-      <div class="detail-head">
-        <button class="back-btn glass press" aria-label="Natrag"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <div><span class="tag">${LABELS[ex.category]}${ex.group ? ` · ${escapeHtml(ex.group).toUpperCase()}` : ''}</span><h2 style="view-transition-name:hero-name">${escapeHtml(ex.name)}</h2></div>
-      </div>
-      <div class="stage" style="view-transition-name:hero-icon">
-        ${anim ? '<svg></svg>' : '<div class="no-anim">bez animacije</div>'}
-      </div>
+    ${screenHead(escapeHtml(ex.name), tag)}
+    <article class="detail glass">
+      <div class="stage">${anim ? '<svg></svg>' : '<div class="no-anim">bez animacije</div>'}</div>
       <div class="section">
         <h3>Moja težina</h3>
         <div class="weight-row">
@@ -47,15 +43,14 @@ export async function openExerciseDetail(ex, c, { onBack, onChanged }) {
       ${ex.source === 'user' ? `<div class="row-btns"><button class="btn ghost glass press" data-edit>Uredi</button><button class="btn danger glass press" data-del>Obriši</button></div>` : ''}
     </article>`;
 
-  if (anim) stopAnim = animateStickman(c.querySelector('.stage svg'), anim);
+  // animacija kreće kad ekran doklizne (glatko klizanje)
+  let stopAnim = () => {};
+  const startT = setTimeout(() => { if (anim) stopAnim = animateStickman(c.querySelector('.stage svg'), anim); }, 380);
+  if (anim) drawStickman(c.querySelector('.stage svg'), anim, 0); // odmah nacrtaj prvi položaj
+  s.onClose(() => { clearTimeout(startT); stopAnim(); onClose?.(); });
   renderHistory(c, weights);
 
-  // Android back zatvara ekran vježbe (vraća na mrežu), umjesto da izađe iz aplikacije.
-  const release = backStack.push(() => { releaseDetail = null; stopAnim(); onBack(); });
-  releaseDetail = release;
-  const leave = fn => { dropDetail(); stopAnim(); fn(); };
-
-  c.querySelector('.back-btn').addEventListener('click', () => leave(onBack));
+  c.querySelector('[data-back]').addEventListener('click', s.close);
 
   const pill = c.querySelector('.weight-pill');
   pill.addEventListener('click', async () => {
@@ -69,23 +64,14 @@ export async function openExerciseDetail(ex, c, { onBack, onChanged }) {
   });
 
   c.querySelector('[data-edit]')?.addEventListener('click', async () => {
-    if (await openExerciseForm(ex)) leave(onChanged);
+    if (await openExerciseForm(ex)) s.close();
   });
   c.querySelector('[data-del]')?.addEventListener('click', async () => {
-    if (!confirm('Obrisati vježbu i njenu povijest težina?')) return;
+    if (!await confirmDialog('Obrisati vježbu i njenu povijest težina?', { ok: 'Obriši', danger: true })) return;
     await deleteUserExercise(ex.id);
-    leave(onChanged);
+    s.close();
   });
 }
-
-let releaseDetail = null;
-/** Zatvori zapis ekrana vježbe u povijesti (npr. kad korisnik ode na drugi tab). */
-export function dropDetail() {
-  releaseDetail?.();
-  releaseDetail = null;
-  stopAnim();
-}
-export const isDetailOpen = () => releaseDetail !== null;
 
 function renderHistory(c, weights) {
   const wrap = c.querySelector('.chart-wrap');

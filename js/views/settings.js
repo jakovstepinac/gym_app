@@ -1,6 +1,7 @@
 import { db } from '../db.js';
 import { buildBackup, parseBackup, exportUserExercises } from '../logic/backup.js';
 import { getExercises } from './exercises.js';
+import { confirmDialog, toast } from './dialog.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -52,7 +53,7 @@ export async function render(c) {
     if (!file) return;
     const r = parseBackup(await file.text());
     if (!r.ok) { msg.textContent = r.error; return; }
-    if (!confirm('Ovo zamjenjuje sve trenutne podatke podacima iz backupa. Nastaviti?')) return;
+    if (!await confirmDialog('Ovo zamjenjuje sve trenutne podatke podacima iz backupa. Nastaviti?', { ok: 'Vrati backup', danger: true })) return;
     let photosIn;
     try {
       photosIn = await Promise.all(r.data.photos.map(async p => ({ id: p.id, date: p.date, blob: await dataUrlToBlob(p.dataUrl) })));
@@ -66,6 +67,6 @@ export async function render(c) {
     for (const x of r.data.workouts) await db.put('workouts', x);
     for (const x of photosIn) await db.put('photos', x);
     await render(c);
-    alert('Backup vraćen.');
+    toast('Backup vraćen');
   });
 }

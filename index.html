@@ -2,7 +2,7 @@
 <html lang="hr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#000000">
   <title>Gym</title>
   <link rel="manifest" href="manifest.webmanifest">
@@ -15,14 +15,22 @@
   <div class="bg" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
 
   <header class="topbar">
-    <h1 id="title">Vježbe</h1>
+    <h1 id="title"><span>Vježbe</span></h1>
     <button class="icon-btn glass press" id="settings-btn" aria-label="Postavke">
-      <svg class="ic-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
-      <svg class="ic-gear" viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
     </button>
   </header>
 
-  <main id="view"></main>
+  <!-- tri taba stoje jedan do drugog i samo klize; svaki ima svoje skrolanje -->
+  <main id="pager">
+    <div class="track">
+      <section class="pane" data-pane="exercises"></section>
+      <section class="pane" data-pane="workout"></section>
+      <section class="pane" data-pane="progress"></section>
+    </div>
+  </main>
+  <!-- ekrani koji izlaze zdesna (vježba, postavke) -->
+  <div id="screens"></div>
 
   <nav class="tabbar glass" aria-label="Glavni izbornik">
     <span class="tab-indicator"></span>
@@ -45,6 +53,8 @@
   <link rel="modulepreload" href="js/views/exercises.js">
   <link rel="modulepreload" href="js/views/exercise-detail.js">
   <link rel="modulepreload" href="js/views/sheet.js">
+  <link rel="modulepreload" href="js/views/screen.js">
+  <link rel="modulepreload" href="js/views/dialog.js">
   <link rel="modulepreload" href="js/views/weight-sheet.js">
   <link rel="modulepreload" href="js/views/workout.js">
   <link rel="modulepreload" href="js/views/progress.js">

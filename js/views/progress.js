@@ -1,8 +1,8 @@
-import { db } from '../db.js';
+﻿import { db } from '../db.js';
 import { needsPhotoReminder, fitWithin } from '../logic/progress.js';
-import { transition } from '../app.js';
+import { confirmDialog } from './dialog.js';
 import { backStack } from '../back.js';
-import { slideSwap } from '../motion.js';
+import { slideSwap, reducedMotion } from '../motion.js';
 import { monthCount, weekStreak, weeklyCounts, splitCounts, setsInMonth, weightGains } from '../logic/stats.js';
 import { getExercises } from './exercises.js';
 import { escapeHtml } from './weight-sheet.js';
@@ -104,7 +104,9 @@ async function renderStats(c) {
       : '<p class="muted">Kad promijeniš težinu na nekoj vježbi, ovdje vidiš koliko si napredovao.</p>'}
     </section>`;
 
-  c.querySelectorAll('[data-count]').forEach(el => countUp(el, Number(el.dataset.count)));
+  // brojanje samo pri prvom prikazu; osvježavanje pokaže broj odmah
+  const settled = !!c.closest('.settled');
+  c.querySelectorAll('[data-count]').forEach(el => (settled ? (el.textContent = el.dataset.count) : countUp(el, Number(el.dataset.count))));
 }
 
 function countUp(el, to) {
@@ -130,7 +132,7 @@ async function renderPhotos(c) {
     ${photos.length ? '' : '<div class="empty-state glass"><strong>Nema slika</strong>Slike ostaju samo na ovom mobitelu.</div>'}
     <div class="photo-grid">${photos.map((p, i) => `
       <button class="photo glass press ${compare?.includes(p.id) ? 'picked' : ''}" data-id="${p.id}" style="--i:${i}">
-        <img src="${urlFor(p)}" alt="" style="view-transition-name:ph-${i}">
+        <img src="${urlFor(p)}" alt="">
         <span>${fmtDate(p.date)}</span>
       </button>`).join('')}</div>`;
 
@@ -158,48 +160,64 @@ function overlay(html) {
   const o = document.createElement('div');
   o.className = 'viewer';
   o.innerHTML = html;
+  document.body.append(o);
   return o;
 }
 
-async function showPhoto(p, img) {
-  const name = img.style.viewTransitionName;
+/** Slika "izraste" iz sličice (FLIP), zatvaranje je obrnuto. */
+function zoomFrom(img, thumb, reverse = false) {
+  if (reducedMotion() || !thumb?.isConnected) return;
+  const a = thumb.getBoundingClientRect(), b = img.getBoundingClientRect();
+  if (!b.width || !a.width) return;
+  const from = `translate(${a.left - b.left + (a.width - b.width) / 2}px, ${a.top - b.top + (a.height - b.height) / 2}px) scale(${a.width / b.width})`;
+  const frames = [{ transform: from }, { transform: 'none' }];
+  img.animate(reverse ? frames.reverse() : frames, { duration: reverse ? 260 : 380, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'forwards' });
+}
+
+function closeOverlay(o) {
+  o.classList.add('closing');
+  setTimeout(() => o.remove(), 260);
+}
+
+function showPhoto(p, thumb) {
   const o = overlay(`
-    <img src="${img.src}" alt="" style="view-transition-name:${name}">
+    <img src="${thumb.src}" alt="">
     <div class="viewer-bar glass"><span>${fmtDate(p.date)}</span><button class="btn danger press small" data-del>Obriši</button><button class="btn ghost press small" data-close>Zatvori</button></div>`);
-  img.style.viewTransitionName = 'none';
-  await transition(() => document.body.append(o));
+  const big = o.querySelector('img');
+  zoomFrom(big, thumb);
   let release = backStack.push(() => { release = null; close(); });
-  const close = async () => {
+  const close = () => {
     release?.(); release = null;
-    if (!o.isConnected) return;
-    o.querySelector('img').style.viewTransitionName = name;
-    img.style.viewTransitionName = 'none';
-    await transition(() => { o.remove(); img.style.viewTransitionName = name; });
+    if (o.classList.contains('closing')) return;
+    zoomFrom(big, thumb, true);
+    closeOverlay(o);
   };
   o.querySelector('[data-close]').addEventListener('click', close);
-  o.querySelector('img').addEventListener('click', close);
+  big.addEventListener('click', close);
   o.querySelector('[data-del]').addEventListener('click', async () => {
-    if (!confirm('Obrisati ovu sliku?')) return;
+    if (!await confirmDialog('Obrisati ovu sliku?', { ok: 'Obriši', danger: true })) return;
     await db.delete('photos', p.id);
     release?.(); release = null;
-    o.remove();
+    closeOverlay(o);
     render(container);
   });
 }
 
-async function showCompare([a, b]) {
-  const [older, newer] = [a, b].sort((x, y) => x.date.localeCompare(y.date));
+function showCompare(pair) {
+  const [older, newer] = [...pair].sort((x, y) => x.date.localeCompare(y.date));
   const o = overlay(`
     <div class="compare">
       <figure><img src="${urlFor(older)}" alt=""><figcaption>${fmtDate(older.date)}</figcaption></figure>
       <figure><img src="${urlFor(newer)}" alt=""><figcaption>${fmtDate(newer.date)}</figcaption></figure>
     </div>
     <div class="viewer-bar glass"><span>Usporedba</span><button class="btn ghost press small" data-close>Zatvori</button></div>`);
-  await transition(() => document.body.append(o));
   let release = backStack.push(() => { release = null; close(); });
   const close = () => {
     release?.(); release = null;
-    if (o.isConnected) transition(() => { o.remove(); render(container); });
+    if (o.classList.contains('closing')) return;
+    closeOverlay(o);
+    render(container);
   };
   o.querySelector('[data-close]').addEventListener('click', close);
 }
+

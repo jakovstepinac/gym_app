@@ -13,6 +13,21 @@ export function entryFor(e, workouts) {
   return { exerciseId: e.id, name: e.name, group: e.group ?? null, sets: [], last: last ? formatSets(last.sets) : null };
 }
 
+/** Dan treninga = kategorija s najviše odrađenih vježbi (kod izjednačenja: ona prva odrađena). */
+export function workoutDay(entries) {
+  const count = new Map();
+  for (const e of entries) count.set(e.category, (count.get(e.category) ?? 0) + 1);
+  let best = null;
+  for (const [cat, n] of count) if (best === null || n > count.get(best)) best = cat;
+  return best;
+}
+
+export function formatDuration(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
 /** Upisani tekst -> spremljive serije; vježbe bez ijedne ispravne serije otpadaju. */
 export function cleanEntries(entries) {
   return entries

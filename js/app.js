@@ -2,123 +2,104 @@ import * as exercisesView from './views/exercises.js';
 import * as workoutView from './views/workout.js';
 import * as progressView from './views/progress.js';
 import * as settingsView from './views/settings.js';
-import { dropDetail, isDetailOpen } from './views/exercise-detail.js';
 import { closeAllSheets } from './views/sheet.js';
+import { openScreen, closeAllScreens, isScreenOpen, screenHead } from './views/screen.js';
 import { backStack } from './back.js';
-import { slideSwap, springBack, haptic } from './motion.js';
+import { haptic, reducedMotion } from './motion.js';
 
-const view = document.getElementById('view');
-const title = document.getElementById('title');
 const TABS = ['exercises', 'workout', 'progress'];
-const TITLES = { exercises: 'Vježbe', workout: 'Trening', progress: 'Progress', settings: 'Postavke' };
-let current = null;
+const TITLES = { exercises: 'Vježbe', workout: 'Trening', progress: 'Progress' };
+const VIEWS = { exercises: exercisesView, workout: workoutView, progress: progressView };
 
-const VIEWS = { exercises: exercisesView, workout: workoutView, progress: progressView, settings: settingsView };
-
-/** Zamijeni sadržaj ekrana s animacijom. dir: 'fwd' | 'back' | null */
-export async function transition(update, dir = null) {
-  document.documentElement.dataset.dir = dir ?? '';
-  if (!document.startViewTransition) { await update(); return; }
-  const t = document.startViewTransition(update);
-  t.ready.catch(() => {}); // npr. skrivena kartica – sadržaj se ipak promijeni, samo bez animacije
-  await t.updateCallbackDone.catch(() => {});
-  await t.finished.catch(() => {});
-}
-
+const pager = document.getElementById('pager');
+const track = pager.querySelector('.track');
+const panes = Object.fromEntries(TABS.map(t => [t, pager.querySelector(`.pane[data-pane="${t}"]`)]));
+const titleEl = document.getElementById('title');
 const indicator = document.querySelector('.tab-indicator');
-function moveIndicator(pos, animate = true) {
+const EASE = 'cubic-bezier(.22, 1, .36, 1)';
+
+let index = 0;
+let tabRelease = null; // Trening/Progress: back vraća na Vježbe, tek onda izlazi iz aplikacije
+
+// ---------- crtanje ----------
+const rendered = new Set();
+async function renderPane(tab) {
+  const pane = panes[tab];
+  await VIEWS[tab].render(pane);
+  if (!rendered.has(tab)) {
+    rendered.add(tab);
+    // nakon ulaznih animacija: daljnja osvježavanja bez animacija (bez treperenja)
+    setTimeout(() => pane.classList.add('settled'), 1400);
+  }
+}
+/** Osvježi tab (npr. nakon završenog treninga). */
+export function refresh(tab) { if (rendered.has(tab)) renderPane(tab); }
+
+// ---------- položaj trake ----------
+function placeTrack(dragPx = 0, animate = false) {
+  track.style.transition = animate && !reducedMotion() ? `transform .42s ${EASE}` : 'none';
+  track.style.transform = `translate3d(calc(${-index * 100 / 3}% + ${dragPx}px), 0, 0)`;
+}
+function placeIndicator(pos, animate = true) {
   indicator.style.transition = animate ? '' : 'none';
-  indicator.style.opacity = pos < 0 ? '0' : '1';
-  if (pos >= 0) indicator.style.transform = `translateX(${pos * 100}%)`;
+  indicator.style.transform = `translateX(${pos * 100}%)`;
+}
+function setTitle(text) {
+  const old = titleEl.querySelector('span');
+  if (old?.textContent === text) return;
+  const span = document.createElement('span');
+  span.textContent = text;
+  titleEl.append(span);
+  if (old && !reducedMotion()) {
+    old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 180, fill: 'forwards' })
+      .finished.then(() => old.remove(), () => old.remove());
+    span.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
+  } else old?.remove();
 }
 
-// Tabovi Trening/Progress: back gumb vraća na Vježbe, tek onda izlazi iz aplikacije.
-let tabRelease = null;
-let settingsRelease = null, returnTo = 'exercises';
-const scrollPos = {};
-let busy = false;
-
-/** opts.fromBack: pozvano back gumbom; opts.dragged: koliko je prst već povukao sadržaj (px). */
-let pending = null;
-export async function navigate(tab, opts = {}) {
-  // Tijekom prijelaza zapamti zadnji zahtjev (npr. back usred animacije) i izvrši ga poslije.
-  if (busy) { pending = [tab, opts]; return; }
-  const { fromBack = false, dragged = 0 } = opts;
-  if (tab === current) return;
-  busy = true;
-  const prev = current;
-  const from = TABS.indexOf(current), to = TABS.indexOf(tab);
-  const first = current === null;
-  const dir = from === -1 ? 1 : (to === -1 ? 1 : Math.sign(to - from) || 1);
-  current = tab;
-
-  if (!first && !isDetailOpen()) scrollPos[TABS.includes(prev) ? prev : '_'] = window.scrollY;
-  dropDetail();
-  workoutView.cleanup();
+// ---------- navigacija ----------
+export function navigate(tab, { fromBack = false } = {}) {
   closeAllSheets();
-  progressView.cleanup();
+  if (isScreenOpen()) closeAllScreens();
+  const to = TABS.indexOf(tab);
+  const changed = to !== index;
+  index = to;
 
-  // Postavke: back vraća na tab s kojeg si došao.
-  if (prev === 'settings') { if (!fromBack) settingsRelease?.(); settingsRelease = null; }
-  if (tab === 'settings') {
-    returnTo = TABS.includes(prev) ? prev : 'exercises';
-    settingsRelease = backStack.push(() => { settingsRelease = null; navigate(returnTo, { fromBack: true }); });
-  } else if (tab === 'exercises') {
-    if (!fromBack) tabRelease?.();
-    tabRelease = null;
-  } else if (!tabRelease) {
-    tabRelease = backStack.push(() => { tabRelease = null; navigate('exercises', { fromBack: true }); });
-  }
+  if (tab === 'exercises') { if (!fromBack) tabRelease?.(); tabRelease = null; }
+  else if (!tabRelease) tabRelease = backStack.push(() => { tabRelease = null; navigate('exercises', { fromBack: true }); });
 
-  document.body.dataset.tab = tab;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  moveIndicator(to);
-  if (!first) haptic();
-  const update = async () => {
-    title.textContent = TITLES[tab];
-    window.scrollTo(0, 0);
-    await VIEWS[tab].render(view);
-    // native aplikacije pamte dokle si skrolao na svakom tabu
-    if (scrollPos[tab]) window.scrollTo(0, scrollPos[tab]);
-  };
-  try {
-    if (first) await update(); else await slideSwap(view, dir, update, dragged);
-  } finally {
-    busy = false;
-    if (pending) { const [t, o] = pending; pending = null; navigate(t, o); }
+  placeIndicator(to);
+  placeTrack(0, true);
+  setTitle(TITLES[tab]);
+  if (changed) {
+    haptic();
+    if (tab !== 'exercises') refresh(tab); // svježi podaci (npr. statistika) – bez animacija
   }
 }
-
-export function setTitle(text) { title.textContent = text; }
 
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
-  if (b.dataset.tab === current && isDetailOpen()) { navigateHome(); return; }
-  navigate(b.dataset.tab);
+  const tab = b.dataset.tab;
+  if (TABS[index] === tab && !isScreenOpen()) panes[tab].scrollTo({ top: 0, behavior: 'smooth' }); // ponovni dodir = na vrh
+  navigate(tab);
 }));
-// Bez izbornika "kopiraj/spremi sliku" na dugi pritisak (osim u poljima za unos).
-document.addEventListener('contextmenu', e => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
 
-// U Postavkama isti gumb postaje "natrag".
+// ---------- postavke (ekran zdesna) ----------
 document.getElementById('settings-btn').addEventListener('click', () => {
-  if (current === 'settings') navigate(returnTo);
-  else navigate('settings');
+  const s = openScreen();
+  s.el.innerHTML = screenHead('Postavke') + '<div class="screen-body"></div>';
+  s.el.querySelector('[data-back]').addEventListener('click', s.close);
+  settingsView.render(s.el.querySelector('.screen-body'));
+  s.onClose(() => { refresh('workout'); refresh('progress'); exercisesView.refreshGrid(); });
 });
 
-/** Ponovni dodir taba Vježbe dok je otvorena vježba – natrag na mrežu. */
-function navigateHome() {
-  dropDetail();
-  current = null;
-  navigate('exercises');
-}
-
-// --- swipe lijevo/desno između tabova ---
+// ---------- swipe lijevo/desno između tabova ----------
 let drag = null;
 const canSwipe = target =>
-  TABS.includes(current) && !busy && !isDetailOpen() &&
-  !document.querySelector('.sheet, .viewer') &&
+  !isScreenOpen() && !document.querySelector('.sheet, .viewer, .dialog-wrap') &&
   !target.closest('input, textarea, .no-swipe');
 
-view.addEventListener('pointerdown', e => {
+pager.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (!canSwipe(e.target)) return;
   drag = { x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, axis: null, id: e.pointerId };
@@ -128,14 +109,15 @@ window.addEventListener('pointermove', e => {
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.axis) {
     if (Math.hypot(dx, dy) < 10) return;
-    drag.axis = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'x' : 'y';
+    drag.axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
     if (drag.axis === 'y') { drag = null; return; }
+    drag.x += Math.sign(dx) * 10; // bez skoka na početku
   }
-  const i = TABS.indexOf(current);
-  const hasNext = dx < 0 ? i < TABS.length - 1 : i > 0;
-  drag.dx = hasNext ? dx : dx * 0.25; // otpor na rubovima
-  view.style.transform = `translateX(${drag.dx}px)`;
-  moveIndicator(i - Math.max(-1, Math.min(1, drag.dx / view.clientWidth)), false);
+  const raw = e.clientX - drag.x;
+  const hasNext = raw < 0 ? index < TABS.length - 1 : index > 0;
+  drag.dx = hasNext ? raw : raw * 0.3; // otpor na rubovima
+  placeTrack(drag.dx);
+  placeIndicator(index - Math.max(-1, Math.min(1, drag.dx / pager.clientWidth)), false);
 });
 function endDrag(e) {
   if (!drag || e.pointerId !== drag.id) return;
@@ -143,30 +125,37 @@ function endDrag(e) {
   drag = null;
   if (axis !== 'x') return;
   suppressClick();
-  const i = TABS.indexOf(current);
-  const v = Math.abs(dx) / (performance.now() - t);
-  const target = dx < 0 ? TABS[i + 1] : TABS[i - 1];
-  if (target && (Math.abs(dx) > view.clientWidth * 0.25 || (v > 0.45 && Math.abs(dx) > 40))) {
-    navigate(target, { dragged: dx });
-  } else {
-    springBack(view, dx);
-    moveIndicator(i);
-  }
+  const v = Math.abs(dx) / Math.max(1, performance.now() - t);
+  const target = dx < 0 ? TABS[index + 1] : TABS[index - 1];
+  if (target && (Math.abs(dx) > pager.clientWidth * 0.22 || (v > 0.4 && Math.abs(dx) > 30))) navigate(target);
+  else { placeTrack(0, true); placeIndicator(index); }
 }
 window.addEventListener('pointerup', endDrag);
-window.addEventListener('pointercancel', e => { if (drag && drag.axis === 'x') endDrag(e); else drag = null; });
+window.addEventListener('pointercancel', e => { if (drag?.axis === 'x') endDrag(e); else drag = null; });
 function suppressClick() {
   const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
   window.addEventListener('click', stop, { capture: true, once: true });
-  setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 50);
+  setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 60);
 }
 
-exercisesView.seedStartingWeights().catch(() => {}).finally(() => navigate('exercises'));
+// Bez izbornika "kopiraj/spremi sliku" na dugi pritisak (osim u poljima za unos).
+document.addEventListener('contextmenu', e => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
+
+// ---------- start ----------
+placeTrack();
+placeIndicator(0, false);
+document.querySelector('.tab[data-tab="exercises"]').classList.add('active');
+exercisesView.seedStartingWeights().catch(() => {}).finally(async () => {
+  await renderPane('exercises');
+  // ostali tabovi odmah iza, da swipe uvijek pokaže gotov sadržaj
+  await renderPane('workout');
+  await renderPane('progress');
+});
 
 // Traži trajnu pohranu da preglednik ne obriše podatke kad ponestane mjesta.
 navigator.storage?.persist?.();
 
-// --- offline rad i ažuriranja ---
+// ---------- offline rad i ažuriranja ----------
 function showUpdate(worker) {
   if (document.querySelector('.update-toast')) return;
   const t = document.createElement('button');

@@ -1,18 +1,31 @@
-/* --- header --- */
-.topbar { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 18px) 20px 10px; }
-.topbar h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
+/* --- raspored: fiksna gornja traka, stranice koje klize, fiksna donja traka --- */
+html, body { height: 100%; overflow: hidden; }
+:root { --safe-t: env(safe-area-inset-top, 0px); --top-h: calc(var(--safe-t) + 74px); }
+
+.topbar { position: fixed; z-index: 15; top: 0; left: 0; right: 0; height: var(--top-h); display: flex; align-items: center; justify-content: space-between; padding: var(--safe-t) 20px 0; background: linear-gradient(to bottom, rgba(6,3,3,.96) 60%, rgba(6,3,3,0)); pointer-events: none; }
+.topbar > * { pointer-events: auto; }
+.topbar h1 { position: relative; margin: 0; height: 40px; flex: 1; font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
+.topbar h1 span { position: absolute; left: 0; top: 0; white-space: nowrap; }
 .icon-btn { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; }
-/* gumb postavki: zupčanik se okrene i pretvori u strelicu natrag kad si u Postavkama */
-#settings-btn svg { grid-area: 1 / 1; transition: transform .45s var(--spring), opacity .25s; }
-#settings-btn .ic-back { opacity: 0; transform: rotate(-90deg) scale(.5); stroke-width: 2.2; }
-body[data-tab="settings"] #settings-btn .ic-gear { opacity: 0; transform: rotate(90deg) scale(.5); }
-body[data-tab="settings"] #settings-btn .ic-back { opacity: 1; transform: none; }
 .icon-btn svg, .tab svg, .back-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-main { padding: 6px 16px calc(var(--safe-b) + 120px); }
+#pager { position: fixed; inset: 0; overflow: hidden; touch-action: pan-y; transition: transform .42s var(--ease); }
+#pager::after { content: ''; position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .42s var(--ease); }
+body.screen-open #pager::after { opacity: .5; }
+.track { display: flex; width: 300%; height: 100%; will-change: transform; }
+.pane { width: calc(100% / 3); height: 100%; flex: none; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: calc(var(--top-h) + 2px) 16px calc(var(--safe-b) + 120px); scrollbar-width: none; contain: paint; }
+.pane::-webkit-scrollbar { display: none; }
+/* kad je otvoren ekran zdesna, tabovi se malo pomaknu lijevo i potamne (kao na Androidu/iOS-u) */
+body.screen-open #pager { transform: translateX(-22%); }
 
-/* --- traka s tabovima --- */
-.tabbar { position: fixed; z-index: 10; left: 50%; bottom: calc(var(--safe-b) + 16px); transform: translateX(-50%); width: min(92vw, 420px); height: 66px; border-radius: 33px; display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px; }
+/* ekrani koji izlaze zdesna */
+.screen { position: fixed; inset: 0; z-index: 20; overflow-y: auto; overscroll-behavior: contain; padding: calc(var(--safe-t) + 14px) 16px calc(var(--safe-b) + 120px); background: radial-gradient(120% 70% at 50% 0%, #170708 0%, #060404 55%, #050505 100%); box-shadow: -24px 0 48px rgba(0,0,0,.6); scrollbar-width: none; touch-action: pan-y; }
+.screen::-webkit-scrollbar { display: none; }
+.screen-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.screen-head h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+
+/* --- traka s tabovima (nikad se ne pomiče) --- */
+.tabbar { position: fixed; z-index: 30; left: 50%; bottom: calc(var(--safe-b) + 16px); transform: translateX(-50%); width: min(92vw, 420px); height: 66px; border-radius: 33px; display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px; }
 .tab { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--muted); transition: color .3s; }
 .tab.active { color: #fff; }
 .tab-indicator { position: absolute; top: 6px; left: 6px; height: 54px; width: calc((100% - 12px) / 3); border-radius: 27px; background: linear-gradient(180deg, rgba(255,45,61,.55), rgba(255,45,61,.25)); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 0 24px rgba(255,45,61,.35); transition: transform .5s var(--spring); }
@@ -66,6 +79,8 @@ main { padding: 6px 16px calc(var(--safe-b) + 120px); }
 
 /* --- ekran vježbe --- */
 .detail { border-radius: 30px; padding: 16px; }
+.screen .detail { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(160deg, rgba(255,255,255,.08), rgba(255,255,255,.02) 45%), rgba(22,12,13,.6); }
+.screen .stage { margin-top: 0; }
 .detail-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .back-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; }
 .detail h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
@@ -114,8 +129,6 @@ textarea.field { min-height: 90px; resize: none; }
 .error { color: var(--red); font-size: 13px; min-height: 18px; margin: 2px 4px 10px; }
 .unit { color: var(--muted); text-align: center; margin-top: -2px; font-size: 13px; }
 
-/* vodoravni pokret prsta ide aplikaciji (swipe između tabova), okomiti ostaje skrolanje */
-#view { touch-action: pan-y; }
 
 /* --- trening --- */
 .list-title { margin: 26px 4px 10px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
@@ -125,6 +138,24 @@ textarea.field { min-height: 90px; resize: none; }
 .row-main { flex: 1; font-weight: 600; text-transform: capitalize; }
 .row-sub { color: var(--muted); font-size: 13px; }
 .active-head { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 4px 12px; }
+/* početak treninga */
+.start-btn { width: 100%; display: flex; align-items: center; gap: 16px; padding: 20px 18px; border-radius: 28px; text-align: left; color: #fff; background: radial-gradient(120% 140% at 0% 0%, #ff4a57, #c3101f 60%, #8a0a16); box-shadow: 0 14px 40px rgba(255,45,61,.35), inset 0 1px 0 rgba(255,255,255,.35); animation: card-in .5s var(--ease) both; }
+.start-btn strong { display: block; font-size: 20px; font-weight: 900; letter-spacing: -.01em; }
+.start-btn small { display: block; font-size: 13px; opacity: .85; margin-top: 2px; }
+.start-icon { width: 52px; height: 52px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.18); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+.start-icon svg { width: 24px; height: 24px; fill: #fff; margin-left: 3px; }
+/* trening u tijeku */
+.live { border-radius: var(--radius); padding: 16px; margin-bottom: 14px; box-shadow: 0 0 0 1px rgba(255,45,61,.35), 0 0 30px rgba(255,45,61,.15); animation: card-in .45s var(--ease) both; }
+.live-top { display: flex; align-items: center; gap: 8px; }
+.live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); box-shadow: 0 0 10px var(--red); animation: pulse 1.6s ease-in-out infinite; }
+.live-time { margin-left: auto; font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.live-sum { color: var(--muted); font-size: 14px; margin-top: 6px; }
+.live .row-btns { margin-top: 14px; }
+.live .btn { height: 46px; }
+/* odrađena vježba u treningu */
+.card.logged { box-shadow: 0 0 0 1.5px rgba(255,45,61,.7), 0 0 26px rgba(255,45,61,.25), inset 0 1px 0 rgba(255,255,255,.18); }
+.card.logged::after { content: '✓'; position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 900; color: #fff; background: var(--red); box-shadow: 0 0 12px rgba(255,45,61,.6); animation: pop-in .35s var(--spring); }
+.sets-sheet .set-grid { max-height: 38vh; overflow-y: auto; }
 .start-days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 4px; }
 .day-btn { height: 92px; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; animation: card-in .45s var(--ease) both; animation-delay: calc(var(--i) * 50ms); }
 .day-btn span { font-size: 18px; font-weight: 900; letter-spacing: .12em; }
@@ -199,7 +230,9 @@ button.pick { text-align: left; width: 100%; }
 .photo { border-radius: 22px; padding: 6px 6px 10px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--muted); animation: card-in .45s var(--ease) both; animation-delay: calc(var(--i) * 40ms); }
 .photo img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 17px; display: block; }
 .photo.picked { box-shadow: 0 0 0 2px var(--red), 0 0 24px rgba(255,45,61,.4); }
-.viewer { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px 12px calc(var(--safe-b) + 90px); }
+.viewer { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px 12px calc(var(--safe-b) + 90px); animation: fade-in .3s var(--ease); }
+.viewer.closing { animation: fade-out .26s var(--ease) forwards; }
+.viewer-bar { animation: toast-up .4s var(--spring); }
 .viewer > img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 20px; }
 .viewer-bar { position: absolute; left: 12px; right: 12px; bottom: calc(var(--safe-b) + 16px); display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 18px; border-radius: 24px; }
 .viewer-bar span { flex: 1; font-weight: 600; }
@@ -217,6 +250,20 @@ button.pick { text-align: left; width: 100%; }
 
 .update-toast { position: fixed; z-index: 70; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 12px); transform: translateX(-50%); padding: 12px 20px; border-radius: 999px; font-weight: 700; white-space: nowrap; box-shadow: 0 0 0 1px rgba(255,45,61,.5), 0 0 24px rgba(255,45,61,.3); animation: toast-in .5s var(--spring); }
 @keyframes toast-in { from { transform: translate(-50%, -150%); } }
+
+/* --- prozori za potvrdu i obavijesti --- */
+.dialog-wrap { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 24px; background: rgba(0,0,0,.5); animation: fade-in .2s var(--ease); }
+.dialog-wrap.closing { animation: fade-out .2s var(--ease) forwards; }
+.dialog { width: min(100%, 360px); border-radius: 28px; padding: 22px 18px 18px; background: linear-gradient(160deg, rgba(255,255,255,.10), rgba(255,255,255,.02) 45%), rgba(24,14,15,.92); animation: pop-in .35s var(--spring); }
+.dialog-wrap.closing .dialog { animation: pop-out .2s var(--ease) forwards; }
+@keyframes pop-in { from { transform: scale(.88); opacity: 0; } }
+@keyframes pop-out { to { transform: scale(.94); opacity: 0; } }
+.dialog p { margin: 0 4px; font-size: 16px; font-weight: 600; line-height: 1.45; }
+.dialog .row-btns { margin-top: 20px; }
+.btn.danger-fill { background: var(--red); color: #fff; box-shadow: 0 0 24px rgba(255,45,61,.4), inset 0 1px 0 rgba(255,255,255,.35); }
+.toast { position: fixed; z-index: 75; left: 50%; bottom: calc(var(--safe-b) + 96px); transform: translateX(-50%); padding: 12px 20px; border-radius: 999px; font-weight: 700; white-space: nowrap; animation: toast-up .4s var(--spring); }
+.toast.closing { animation: fade-out .3s var(--ease) forwards; }
+@keyframes toast-up { from { transform: translate(-50%, 30px); opacity: 0; } }
 
 /* --- prazna stanja --- */
 .empty-state { margin-top: 40px; padding: 30px 22px; border-radius: var(--radius); text-align: center; color: var(--muted); }
