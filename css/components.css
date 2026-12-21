@@ -138,6 +138,9 @@ textarea.field { min-height: 90px; resize: none; }
 .settings > .btn { width: 100%; }
 .btn:disabled { opacity: .4; }
 
+.update-toast { position: fixed; z-index: 70; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 12px); transform: translateX(-50%); padding: 12px 20px; border-radius: 999px; font-weight: 700; white-space: nowrap; box-shadow: 0 0 0 1px rgba(255,45,61,.5), 0 0 24px rgba(255,45,61,.3); animation: toast-in .5s var(--spring); }
+@keyframes toast-in { from { transform: translate(-50%, -150%); } }
+
 /* --- prazna stanja --- */
 .empty-state { margin-top: 40px; padding: 30px 22px; border-radius: var(--radius); text-align: center; color: var(--muted); }
 .empty-state strong { display: block; color: var(--text); font-size: 18px; margin-bottom: 6px; }

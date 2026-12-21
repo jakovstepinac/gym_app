@@ -20,6 +20,16 @@ test('invalid backups rejected', () => {
   assert.equal(parseBackup('null').ok, false);
 });
 
+test('backup with damaged contents rejected', () => {
+  const base = { app: 'gym', version: 1, exercises: [], weights: [], workouts: [], photos: [] };
+  const bad = extra => parseBackup(JSON.stringify({ ...base, ...extra })).ok;
+  assert.equal(bad({ photos: [{ id: 'p', date: '2026-01-01', dataUrl: 'nije-url' }] }), false);
+  assert.equal(bad({ photos: [{ id: 'p', date: '2026-01-01', dataUrl: 'data:image/jpeg;base64,AAAA' }] }), true);
+  assert.equal(bad({ exercises: [{ name: 'bez id-a' }] }), false);
+  assert.equal(bad({ weights: [{ id: 'w', exerciseId: 'x', kg: 'puno', date: '2026-01-01' }] }), false);
+  assert.equal(bad({ workouts: [{ id: 'x', date: '2026-01-01' }] }), false);
+});
+
 test('exportUserExercises', () => {
   assert.equal(exportUserExercises([{ name: 'Kosi potisak', category: 'push', instructions: '' }]), 'Kosi potisak — PUSH');
   assert.equal(exportUserExercises([

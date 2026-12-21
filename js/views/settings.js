@@ -53,7 +53,13 @@ export async function render(c) {
     const r = parseBackup(await file.text());
     if (!r.ok) { msg.textContent = r.error; return; }
     if (!confirm('Ovo zamjenjuje sve trenutne podatke podacima iz backupa. Nastaviti?')) return;
-    const photosIn = await Promise.all(r.data.photos.map(async p => ({ id: p.id, date: p.date, blob: await dataUrlToBlob(p.dataUrl) })));
+    let photosIn;
+    try {
+      photosIn = await Promise.all(r.data.photos.map(async p => ({ id: p.id, date: p.date, blob: await dataUrlToBlob(p.dataUrl) })));
+    } catch {
+      msg.textContent = 'Slike u backupu su oštećene – ništa nije promijenjeno';
+      return;
+    }
     await db.clearAll();
     for (const x of r.data.exercises) await db.put('exercises', x);
     for (const x of r.data.weights) await db.put('weights', x);

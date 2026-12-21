@@ -49,3 +49,36 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
 document.getElementById('settings-btn').addEventListener('click', () => navigate('settings'));
 
 navigate('exercises');
+
+// Traži trajnu pohranu da preglednik ne obriše podatke kad ponestane mjesta.
+navigator.storage?.persist?.();
+
+// --- offline rad i ažuriranja ---
+function showUpdate(worker) {
+  if (document.querySelector('.update-toast')) return;
+  const t = document.createElement('button');
+  t.className = 'update-toast glass press';
+  t.textContent = 'Nova verzija – dodirni za osvježavanje';
+  t.addEventListener('click', () => worker.postMessage('skipWaiting'));
+  document.body.append(t);
+}
+
+// Na lokalnom serveru SW je isključen (da se izmjene odmah vide), osim s ?sw u adresi.
+const isDev = ['127.0.0.1', 'localhost'].includes(location.hostname) && !new URLSearchParams(location.search).has('sw');
+if ('serviceWorker' in navigator && !isDev) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      w.addEventListener('statechange', () => {
+        if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w);
+      });
+    });
+  });
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded) return;
+    reloaded = true;
+    location.reload();
+  });
+}
