@@ -120,3 +120,25 @@ test('plank timer survives closing', () => {
   assert.equal(normalizeTimer({ ...base, startedAt: T }, '2026-12-23'), null);
   for (const bad of [null, {}, { ...base, id: 'sklekovi', startedAt: T }, { ...base, left: 99_000, startedAt: T }, { ...base, startedAt: 'x' }]) assert.equal(normalizeTimer(bad, '2026-12-22'), null);
 });
+
+import { gymDays, dailyAsExercises } from '../js/logic/daily.js';
+import { cleanEntries, formatSets, setProblem } from '../js/logic/workouts.js';
+test('a gym day keeps the streak going', () => {
+  const done = new Set(['2026-12-20', '2026-12-22', ...gymDays([{ date: '2026-12-21T12:00:00' }])]);
+  assert.equal(streak(done, '2026-12-22').current, 3);
+});
+
+test('chosen daily exercises become workout exercises of their category', () => {
+  const list = dailyAsExercises(normalizeDaily(null), '2026-12-22');
+  assert.deepEqual(list.map(e => [e.id, e.category]), [['daily-sklekovi', 'push'], ['daily-plank', 'legs'], ['daily-zgibovi', 'pull']]);
+  assert.equal(list[1].target, 60);
+});
+
+test('timed sets keep their unit and allow more than 200 seconds', () => {
+  const s = { reps: '240', kg: '', unit: 's' };
+  assert.equal(setProblem(s), null);
+  assert.equal(setProblem({ reps: '240', kg: '' }), 'reps');
+  const [e] = cleanEntries([{ exerciseId: 'daily-plank', name: 'Plank', sets: [s] }]);
+  assert.deepEqual(e.sets, [{ reps: 240, kg: null, unit: 's' }]);
+  assert.equal(formatSets(e.sets), '1×240 s');
+});

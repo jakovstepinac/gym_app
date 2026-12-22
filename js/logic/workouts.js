@@ -62,19 +62,20 @@ export function cleanEntries(entries) {
       name: e.name,
       sets: e.sets
         .filter(s => !s.planned && filled(s.reps) && !setProblem(s))
-        .map(s => ({ reps: parseReps(s.reps), kg: parseKg(s.kg) })),
+        .map(s => ({ reps: parseReps(s.reps, s.unit), kg: parseKg(s.kg), ...(s.unit === 's' && { unit: 's' }) })),
     }))
     .filter(e => e.sets.length);
 }
 
-export const MAX_REPS = 200;
+export const MAX_REPS = 200, MAX_SECONDS = 3600;
+export const maxReps = unit => (unit === 's' ? MAX_SECONDS : MAX_REPS);
 
-/** Ponavljanja: samo cijeli broj 1–200 ("8-10" i "8.7" nisu ispravni). */
-export function parseReps(text) {
+/** Ponavljanja: samo cijeli broj 1–200 ("8-10" i "8.7" nisu ispravni); unit 's' = sekunde. */
+export function parseReps(text, unit) {
   const s = String(text ?? '').trim();
   if (!/^\d+$/.test(s)) return null;
   const n = Number(s);
-  return n >= 1 && n <= MAX_REPS ? n : null;
+  return n >= 1 && n <= maxReps(unit) ? n : null;
 }
 
 const filled = v => String(v ?? '').trim() !== '';
@@ -82,7 +83,7 @@ const filled = v => String(v ?? '').trim() !== '';
 /** Što u seriji ne valja: 'reps', 'kg' ili null. Serija bez ponavljanja još nije upisana i ne smeta. */
 export function setProblem(s) {
   if (!filled(s.reps)) return null;
-  if (parseReps(s.reps) == null) return 'reps';
+  if (parseReps(s.reps, s.unit) == null) return 'reps';
   if (filled(s.kg) && parseKg(s.kg) == null) return 'kg';
   return null;
 }
@@ -92,16 +93,17 @@ export const invalidSets = entries => entries.reduce((n, e) => n + e.sets.filter
 
 /** Serije od prošlog puta kao tekst za polja; `planned` = još nije odrađena (ne broji se dok nema ✓). */
 export const fillFromLast = sets =>
-  sets.map(s => ({ reps: String(s.reps), kg: s.kg == null ? '' : String(s.kg).replace('.', ','), planned: true }));
+  sets.map(s => ({ reps: String(s.reps), kg: s.kg == null ? '' : String(s.kg).replace('.', ','), ...(s.unit && { unit: s.unit }), planned: true }));
 
 export const countDone = sets => sets.filter(s => !s.planned && parseInt(s.reps, 10) > 0).length;
 export const countPlanned = entries => entries.reduce((n, e) => n + e.sets.filter(s => s.planned && filled(s.reps)).length, 0);
 
 export function formatSets(sets) {
   if (!sets?.length) return '';
+  const n = s => `${s.reps}${s.unit === 's' ? ' s' : ''}`;
   const same = sets.every(s => s.reps === sets[0].reps && s.kg === sets[0].kg);
-  if (same) return `${sets.length}×${sets[0].reps}${fmtKg(sets[0].kg)}`;
-  return sets.map(s => `${s.reps}${fmtKg(s.kg)}`).join(', ');
+  if (same) return `${sets.length}×${n(sets[0])}${fmtKg(sets[0].kg)}`;
+  return sets.map(s => `${n(s)}${fmtKg(s.kg)}`).join(', ');
 }
 
 /** Najnoviji trening u kojem je vježba imala barem jednu seriju. */

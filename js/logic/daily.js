@@ -2,15 +2,15 @@
 import { plural } from './workouts.js';
 
 export const DAILY = [
-  { id: 'sklekovi', name: 'Sklekovi', unit: 'reps', target: 20, anim: 'sklekovi' },
-  { id: 'plank', name: 'Plank', unit: 's', target: 60, anim: 'plank' },
-  { id: 'zgibovi', name: 'Zgibovi', unit: 'reps', target: 8, anim: 'zgibovi' },
+  { id: 'sklekovi', name: 'Sklekovi', unit: 'reps', target: 20, anim: 'sklekovi', category: 'push' },
+  { id: 'plank', name: 'Plank', unit: 's', target: 60, anim: 'plank', category: 'legs' },
+  { id: 'zgibovi', name: 'Zgibovi', unit: 'reps', target: 8, anim: 'zgibovi', category: 'pull' },
 ];
 /** Sve što se može odabrati; zadano su prve tri. */
 export const CATALOG = [...DAILY,
-  { id: 'trbusnjaci', name: 'Trbušnjaci', unit: 'reps', target: 20, anim: 'trbusnjaci' },
-  { id: 'cucnjevi', name: 'Čučnjevi', unit: 'reps', target: 25, anim: 'cucnjevi' },
-  { id: 'iskoraci', name: 'Iskoraci', unit: 'reps', target: 20, anim: 'iskoraci-doma' },
+  { id: 'trbusnjaci', name: 'Trbušnjaci', unit: 'reps', target: 20, anim: 'trbusnjaci', category: 'legs' },
+  { id: 'cucnjevi', name: 'Čučnjevi', unit: 'reps', target: 25, anim: 'cucnjevi', category: 'legs' },
+  { id: 'iskoraci', name: 'Iskoraci', unit: 'reps', target: 20, anim: 'iskoraci-doma', category: 'legs' },
 ];
 const DEFAULT_IDS = DAILY.map(d => d.id);
 const IDS = CATALOG.map(d => d.id);
@@ -33,6 +33,14 @@ export function completeDays(log, ids = DEFAULT_IDS) {
   const on = typeof ids === 'function' ? ids : () => ids;
   return new Set(Object.keys(log).filter(k => on(k).every(id => log[k].includes(id))).sort());
 }
+
+/** Dani s treningom u teretani: izazov se tada preskače, a dan se računa u streak. */
+export const gymDays = workouts => new Set(workouts.map(w => dayKey(new Date(w.date))));
+
+/** Odabrane vježbe izazova kao vježbe za trening (sklekovi uz Push, zgibovi uz Pull...). */
+export const dailyAsExercises = (data, today) => idsOn(data, today).map(id => CATALOG.find(e => e.id === id))
+  .map(e => ({ id: `daily-${e.id}`, name: e.name, category: e.category, animation: e.anim, unit: e.unit, target: data.targets[e.id] }));
+export const dailyCategory = id => CATALOG.find(e => `daily-${e.id}` === id)?.category;
 
 /** Vježbe koje su vrijedile na taj dan. */
 export const idsOn = (data, key) => data.plan.findLast(p => p.from <= key)?.ids ?? DEFAULT_IDS;

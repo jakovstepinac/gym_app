@@ -1,7 +1,7 @@
 // Animacije vježbi. Koordinate 0–100 (SVG viewBox), pod je na y = 94.
 // machine: statični dijelovi sprave (iza tijela)  ['line'|'rect'|'circle', ...brojevi, klasa, debljina?]
 // parts:   pokretni dijelovi – stack (uteg koji se diže sa s), lever (krak od osi do točke tijela),
-//          cable (sajla od kotura do točke), pad, plate (uteg/ploča), db (bučica), grip (ručka)
+//          hang (poluga: vodoravno pa okomito dolje do ručke), cable (sajla od kotura do točke), pad, plate (uteg/ploča), db (bučica), grip (ručka)
 // frames:  ključni položaji (vidi solve.js); animacija ide naprijed-natrag.
 // bend:    smjer savijanja zglobova, front: true = pogled sprijeda (obje strane jednako svijetle)
 
@@ -46,7 +46,7 @@ const flyParts = [
   { type: 'lever', pivot: [38, 16], to: 'lHand' }, { type: 'lever', pivot: [62, 16], to: 'rHand' },
   { type: 'grip', at: ['lHand', 'rHand'], front: true },
 ];
-const shoulderA = { hip: [38, 62], t: -96, lh: [42, 34], rh: [43, 34], lf: [55, 93], rf: [56, 93], s: 0 };
+const shoulderA = { hip: [38, 62], t: -100, lh: [44, 38], rh: [45, 38], lf: [55, 93], rf: [56, 93], s: 0 };
 const latA = { hip: [50, 58], t: -90, lh: [44, 58], rh: [56, 58], lf: [45, 93], rf: [55, 93] };
 const pushdownA = { hip: [48, 58], t: -82, lh: [60, 40], rh: [61, 40], lf: [45, 93], rf: [50, 93], s: 0 };
 const pushdownMachine = [...tower(74), line(64, 6, 74, 6), circ(66, 8, 2.2)];
@@ -65,6 +65,8 @@ const standCurlA = { hip: [48, 58], t: -90, lh: [51, 59], rh: [52, 59], lf: [45,
 const curlUp = { lh: [54, 34], rh: [55, 34] };
 const cableColumn = [...tower(76), circ(73, 90, 2.2)];
 const wristA = { hip: [38, 62], t: -68, lh: [60, 58], rh: [61, 58], lf: [56, 92], rf: [57, 92], ha: 55 };
+
+const quad = { hip: [38, 75], t: -20, lh: [62, 93], rh: [63, 93], lf: [20, 93], rf: [21, 93], arch: 0, hd: 0 }; // na sve četiri
 
 export const POSES = {
   // ===== Noge =====
@@ -139,31 +141,34 @@ export const POSES = {
     parts: [{ type: 'db', at: ['lHand', 'rHand'], front: true }],
     frames: [benchA, same(benchA, { lh: [27, 35], rh: [29, 35] })],
   },
+  // Technogym Pectoral: ručke vise okomito s gornjih poluga, utezi iza naslona
   'chest-fly': {
     bend: FRONT, front: true,
-    machine: [...flyMachine, rect(40, 24, 20, 34)],
-    parts: flyParts,
-    frames: [flyWide, flyClosed],
+    machine: [line(50, 5, 50, 94), line(50, 5, 86, 5), line(86, 5, 86, 36, 'thin'), line(38, 9, 62, 9), rect(36, 60, 28, 4), line(32, 94, 68, 94), rect(40, 22, 20, 36), circ(42, 9, 2.6), circ(58, 9, 2.6)],
+    parts: [stack(81, 42, 10, 50, 10), { type: 'hang', pivot: [42, 9], to: 'lHand' }, { type: 'hang', pivot: [58, 9], to: 'rHand' }, { type: 'grip', at: ['lHand', 'rHand'], front: true }],
+    frames: [same(flyWide, { s: 0 }), same(flyClosed, { s: 1 })],
   },
   // ===== Ramena =====
+  // Technogym: kućište s utezima iza naslona, blago nagnut naslon, malo sjedalo, ručke na polugama uz tijelo
   'shoulder-press': {
     bend: SIDE,
-    machine: [...seat(26, 64, 26), padLine(30, 62, 27, 32), line(20, 6, 20, 94), line(20, 6, 34, 6), circ(24, 54, 2.4)],
-    parts: [stack(5, 40, 10, 52, 12), { type: 'lever', pivot: [24, 54], to: 'rHand' }, { type: 'grip', at: ['rHand'], front: true }],
-    frames: [shoulderA, same(shoulderA, { lh: [37, 11], rh: [38, 11], s: 1 })],
+    machine: [rect(3, 26, 13, 68, 'body'), rect(33, 64, 13, 4), line(39, 68, 28, 94), line(8, 94, 52, 94), line(16, 58, 30, 58), padLine(31, 60, 26.5, 35), padLine(24, 30, 22.6, 23)],
+    parts: [stack(5, 44, 9, 46, 12), { type: 'lever', pivot: [15, 36], to: 'rHand' }, { type: 'grip', at: ['rHand'], r: 2.6, front: true }],
+    frames: [shoulderA, same(shoulderA, { lh: [31, 11], rh: [32, 11], s: 1 })],
   },
   'lateral-raise': {
     bend: FRONT, front: true,
     parts: [{ type: 'db', at: ['lHand', 'rHand'], front: true }],
     frames: [latA, same(latA, { lh: [23, 33], rh: [77, 33] })],
   },
+  // crni stalak s rupama, kolotur na klizaču u visini boka, sajla ide ispred tijela
   'bocno-vucenje-kabla': {
     bend: FRONT, front: true,
-    machine: [...tower(12, 8, 10), circ(24, 90, 2.2)],
-    parts: [stack(13, 40, 8, 44, 10), { type: 'cable', from: [24, 90], to: ['rHand'] }, { type: 'grip', at: ['rHand'], front: true }],
+    machine: [...tower(8, 6, 14), ...[14, 20, 26, 32, 38, 44, 50, 68, 74, 80].map(y => circ(22, y, 0.7)), rect(18, 55, 9, 7, 'body'), line(26, 58.5, 30, 59, 'thin'), circ(31, 59, 3)],
+    parts: [stack(10, 40, 10, 50, 10), { type: 'cable', from: [33, 60], to: ['rHand'], front: true }, { type: 'grip', at: ['rHand'], front: true }],
     frames: [
-      { hip: [52, 58], t: -90, lh: [27, 42], rh: [46, 58], lf: [46, 93], rf: [58, 93], s: 0 },
-      { hip: [52, 58], t: -90, lh: [27, 42], rh: [79, 33], lf: [46, 93], rf: [58, 93], s: 1 },
+      { hip: [54, 58], t: -90, lh: [34, 49], rh: [46, 57], lf: [48, 93], rf: [60, 93], s: 0 },
+      { hip: [54, 58], t: -90, lh: [34, 49], rh: [81, 33], lf: [48, 93], rf: [60, 93], s: 1 },
     ],
   },
   // ===== Triceps =====
@@ -179,11 +184,15 @@ export const POSES = {
     parts: [stack(13, 36, 10, 56, 10), { type: 'cable', from: [26, 50], to: ['rHand'] }, { type: 'grip', at: ['rHand'], front: true }],
     frames: [overheadA, same(overheadA, { lh: [80, 17], rh: [81, 17], s: 1 })],
   },
+  // leđima prema stalku, nadlaktica miruje uz stalak, radi samo podlaktica
   'jednorucni-pushdown': {
     bend: SIDE,
-    machine: pushdownMachine,
-    parts: [stack(76, 40, 10, 52, 8), { type: 'cable', from: [66, 9], to: ['rHand'] }],
-    frames: [same(pushdownA, { lh: [49, 58] }), same(pushdownA, { lh: [49, 58], rh: [53, 60], s: 1 })],
+    machine: [...tower(20, 6, 14), ...[14, 20, 26, 32, 38, 50, 56, 62, 68, 74, 80].map(y => circ(34, y, 0.7)), line(34, 8, 42, 8), circ(44, 9, 2.6)],
+    parts: [stack(22, 40, 10, 50, 8), { type: 'cable', from: [46, 10], to: ['rHand'] }, { type: 'grip', at: ['rHand'], front: true }],
+    frames: [
+      { hip: [47, 58], t: -90, lh: [51, 58], rh: [52, 35.5], lf: [45, 93], rf: [52, 93], s: 0 },
+      { hip: [47, 58], t: -90, lh: [51, 58], rh: [42.5, 59], lf: [45, 93], rf: [52, 93], s: 1 },
+    ],
   },
 
   // ===== Leđa =====
@@ -278,6 +287,55 @@ export const POSES = {
     machine: [rect(22, 64, 32, 4), line(26, 68, 26, 94), line(50, 68, 50, 94)],
     parts: [{ type: 'plate', at: 'rFinger', r: 4.5, front: true }],
     frames: [wristA, same(wristA, { ha: -40 })],
+  },
+  // ===== Držanje =====
+  'face-pull': {
+    bend: { ...SIDE, la: -1, ra: -1 },
+    machine: [...tower(80), circ(77, 28, 2.4)],
+    parts: [stack(81, 40, 10, 50, 8), { type: 'cable', from: [76, 28], to: ['rHand'] }, { type: 'grip', at: ['rHand'], front: true }],
+    frames: [
+      { hip: [42, 58], t: -92, lh: [67, 30], rh: [68, 30], lf: [36, 93], rf: [48, 93], s: 0 },
+      { hip: [42, 58], t: -95, lh: [49, 27], rh: [50, 27], lf: [36, 93], rf: [48, 93], s: 1 },
+    ],
+  },
+  // podlaktica na dovratku, tijelo se pomakne naprijed
+  'istezanje-prsa': {
+    bend: { ...SIDE, la: 1, ra: -1 },
+    machine: [line(46, 4, 46, 94), line(42, 4, 50, 4)],
+    frames: [
+      { hip: [52, 59], t: -86, lh: [55, 59], rh: [48, 20], lf: [44, 93], rf: [62, 93] },
+      { hip: [57, 60], t: -83, lh: [60, 60], rh: [48, 20], lf: [44, 93], rf: [62, 93] },
+    ],
+  },
+  'andeli-uza-zid': {
+    bend: { la: -1, ra: 1, ll: 1, rl: -1 }, front: true,
+    machine: [rect(14, 4, 72, 90, 'wall')],
+    frames: [
+      { hip: [50, 58], t: -90, lh: [32, 22], rh: [68, 22], lf: [44, 93], rf: [56, 93] },
+      { hip: [50, 58], t: -90, lh: [41, 6], rh: [59, 6], lf: [44, 93], rf: [56, 93] },
+    ],
+  },
+  'macka-krava': {
+    bend: { ...SIDE, la: -1, ra: -1 },
+    frames: [
+      same(quad, { arch: -5, hd: -40 }),
+      same(quad, { arch: 6, hd: 55 }),
+    ],
+  },
+  'bird-dog': {
+    bend: { ...SIDE, la: -1, ra: -1 },
+    frames: [
+      same(quad, { rh: [89, 58], lf: [3, 68] }),
+      quad,
+      same(quad, { lh: [89, 58], rf: [3, 68] }),
+    ],
+  },
+  'bocni-plank': {
+    bend: { ...SIDE, la: -1, ra: -1 }, front: true,
+    frames: [
+      { hip: [43, 88.5], t: -20, lh: [82, 93], rh: [69, 53], lf: [8, 92], rf: [9, 92] },
+      { hip: [43.2, 84.6], t: -12, lh: [82, 93], rh: [69, 52], lf: [8, 92], rf: [9, 92] },
+    ],
   },
   // ===== Dnevni izazov (doma, bez sprava) =====
   // sklek: tijelo ravno, okreće se oko stopala; šake ostaju na podu

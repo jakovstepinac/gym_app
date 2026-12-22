@@ -3,18 +3,20 @@ import { groupExercises } from '../logic/exercises.js';
 import { lastResult, formatSets, cleanEntries, workoutDay, formatDuration, setProblem, invalidSets, plural, fillFromLast, countDone, countPlanned, workoutSeconds, formatMinutes } from '../logic/workouts.js';
 import { needsBackup } from '../logic/backup.js';
 import { beats, bestSet, bestFromWorkouts, newRecords } from '../logic/records.js';
-import { currentKg, formatKg, parseKg } from '../logic/weights.js';
+import { formatKg, parseKg } from '../logic/weights.js';
 import { suggestKg, fillSuggested } from '../logic/goals.js';
 import { lastTrained, agoText } from '../logic/stats.js';
 import { metaOf, metaButton, metaForm } from './meta.js';
 import { openWorkout } from './workout-detail.js';
-import { loadBody } from './body.js';
+import { loadBody, renderBody } from './body.js';
+import { bindWheel, kgText } from './wheel.js';
+import { dailyAsExercises, dailyCategory, dayKey } from '../logic/daily.js';
 import { CATEGORIES } from '../logic/exercises.js';
-import { getExercises, exerciseCard, segmented, groupedGrid, replayCascade, LABELS } from './exercises.js';
-import { getWeights, escapeHtml } from './weight-sheet.js';
+import { refreshGrid, getExercises, exerciseCard, segmented, groupedGrid, replayCascade, LABELS } from './exercises.js';
+import { loadWorking, escapeHtml } from './weight-sheet.js';
 import { openSheet } from './sheet.js';
 import { confirmDialog, toast } from './dialog.js';
-import { renderDaily, loadDaily } from './daily.js';
+import { renderDaily, loadDaily, setGymDays } from './daily.js';
 import { beginRest, resumeRest, stopRest } from './rest.js';
 import { makeBackup, lastBackup, snoozeBackup, backupSnooze } from './settings.js';
 import { haptic } from '../motion.js';
@@ -29,7 +31,7 @@ const fmtDate = iso => new Date(iso).toLocaleDateString('hr-HR', { weekday: 'sho
 const saveActive = w => localStorage.setItem(KEY, JSON.stringify(w));
 const doneSets = e => countDone(e.sets);
 const hasReps = e => e.sets.some(s => parseInt(s.reps, 10) > 0); // i serije koje još nemaju ✓
-const recordText = s => (s.kg ? `${formatKg(s.kg)} × ${s.reps}` : `${s.reps} ${plural(s.reps, 'ponavljanje', 'ponavljanja', 'ponavljanja')}`);
+const recordText = s => (s.kg ? `${formatKg(s.kg)} × ${s.reps}${s.unit ? ' s' : ''}` : s.unit ? `${s.reps} s` : `${s.reps} ${plural(s.reps, 'ponavljanje', 'ponavljanja', 'ponavljanja')}`);
 const serija = n => plural(n, 'serija', 'serije', 'serija');
 const vjezbi = n => `${n} ${plural(n, 'vježba', 'vježbe', 'vježbi')}`;
 
@@ -49,13 +51,14 @@ export async function render(c) {
   container = c;
   clearInterval(timer);
   const active = loadActive();
+  const workouts = (await db.getAll('workouts')).sort((a, b) => b.date.localeCompare(a.date));
+  setGymDays(workouts);
   if (active) { resumeRest(); return renderActive(c, active); }
   stopRest();
 
-  const workouts = (await db.getAll('workouts')).sort((a, b) => b.date.localeCompare(a.date));
   const [remind, all] = await Promise.all([backupDue(workouts), getExercises()]);
   const cats = new Map(all.map(e => [e.id, e.category]));
-  const since = lastTrained(workouts, id => cats.get(id));
+  const since = lastTrained(workouts, id => cats.get(id) ?? dailyCategory(id));
   const longest = Math.max(...Object.values(since).map(n => n ?? Infinity));
   c.innerHTML = `
     ${remind ? `<section class="backup-card glass">
@@ -68,6 +71,7 @@ export async function render(c) {
     </button>
     ${workouts.length ? `<div class="since">${CATEGORIES.map(k => `<div class="glass ${(since[k] ?? Infinity) === longest && longest > 0 ? 'longest' : ''}"><b>${LABELS[k]}</b><span>${agoText(since[k])}</span></div>`).join('')}</div>` : ''}
     <div data-daily></div>
+    <div data-body-slot style="margin-top:14px"></div>
     <h3 class="list-title">Povijest</h3>
     ${workouts.length ? '' : '<div class="empty-state glass"><strong>Još nema treninga</strong>Završeni treninzi pojavit će se ovdje.</div>'}
     <div class="list">${workouts.map((w, i) => `
@@ -77,6 +81,7 @@ export async function render(c) {
         <span class="row-sub">${w.duration > 0 ? `${formatMinutes(w.duration)} · ` : ''}${w.entries.length} vj.</span>
       </button>`).join('')}</div>`;
   renderDaily(c.querySelector('[data-daily]'));
+  renderBody(c.querySelector('[data-body-slot]'), { compact: true });
   const hideReminder = () => c.querySelector('.backup-card')?.remove();
   c.querySelector('[data-later]')?.addEventListener('click', () => { snoozeBackup(); hideReminder(); toast('Podsjetit ću te za tjedan dana'); });
   c.querySelector('[data-backup-now]')?.addEventListener('click', async () => { if (await makeBackup()) { hideReminder(); toast('Backup napravljen'); } });
@@ -88,7 +93,7 @@ export async function render(c) {
   });
   c.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => {
     const w = workouts.find(x => x.id === b.dataset.id);
-    openWorkout(w, fmtDate(w.date), () => render(container));
+    openWorkout(w, fmtDate(w.date), () => { render(container); refreshGrid(); });
   }));
 }
 
@@ -149,8 +154,13 @@ async function fillGrid(c, active, animate = false) {
   const [all, workouts] = await Promise.all([getExercises(), db.getAll('workouts')]);
   const el = c.querySelector('.groups');
   if (animate) replayCascade(el);
-  groupedGrid(el, groupExercises(all, category), (ex, i) => {
+  const tip = holdTip(all, workouts);
+  const extra = dailyAsExercises(loadDaily(), dayKey()).filter(e => e.category === category);
+  const groups = groupExercises(all, category).map(g => (g.group === 'Držanje' ? { ...g, group: 'Držanje – za kraj treninga' } : g));
+  if (extra.length) groups.unshift({ group: 'Iz dnevnog izazova', items: extra });
+  groupedGrid(el, groups, (ex, i) => {
     const { card, pill } = exerciseCard(ex, i);
+    if (ex.id === tip) card.classList.add('tip');
     const paint = () => {
       const entry = active.entries.find(e => e.exerciseId === ex.id);
       const n = entry ? doneSets(entry) : 0;
@@ -167,12 +177,21 @@ async function fillGrid(c, active, animate = false) {
   });
 }
 
+/** Prijedlog vježbe za držanje: ona koja se u ovoj skupini najduže nije radila. */
+function holdTip(all, workouts) {
+  const last = id => workouts.reduce((d, w) => (w.date > d && w.entries.some(e => e.exerciseId === id) ? w.date : d), '');
+  return all.filter(e => e.group === 'Držanje' && e.category === category)
+    .sort((a, b) => last(a.id).localeCompare(last(b.id)))[0]?.id;
+}
+
 /** Ploča za upis serija jedne vježbe. */
 async function openSets(ex, active, workouts, onChange) {
   let entry = active.entries.find(e => e.exerciseId === ex.id);
+  const unit = ex.unit === 's' ? { unit: 's' } : {};
+  const work = await loadWorking(ex.id, workouts);
+  entry = active.entries.find(e => e.exerciseId === ex.id); // dvostruki dodir dok se učitavalo
   if (!entry) {
-    const kg = currentKg(await getWeights(ex.id));
-    entry = { exerciseId: ex.id, name: ex.name, category: ex.category, sets: [{ reps: '', kg: kg == null ? '' : String(kg) }] };
+    entry = { exerciseId: ex.id, name: ex.name, category: ex.category, sets: [{ reps: '', kg: kgText(work.start), ...unit }] };
     active.entries.push(entry);
   }
   const last = lastResult(workouts, ex.id);
@@ -186,17 +205,21 @@ async function openSets(ex, active, workouts, onChange) {
     const s = entry.sets[si];
     if (s.done) { s.done = false; s.planned = true; }
     else {
+      if (ex.target && String(s.reps).trim() === '') { // iz izazova: bez upisa vrijedi cilj
+        s.reps = String(ex.target);
+        box.querySelector(`input[data-s="${si}"][data-k="reps"]`).value = s.reps;
+      }
       const problem = String(s.reps).trim() === '' ? 'reps' : setProblem(s);
       if (problem) {
         const inp = box.querySelector(`input[data-s="${si}"][data-k="${problem}"]`);
         inp.classList.add('invalid'); inp.focus();
-        toast(problem === 'reps' ? 'Upiši ponavljanja' : 'Provjeri kilažu');
+        toast(problem === 'reps' ? (ex.unit ? 'Upiši sekunde' : 'Upiši ponavljanja') : 'Provjeri kilažu');
         return;
       }
       s.done = true; s.planned = false;
       document.activeElement?.blur?.(); // sakrij tipkovnicu za vrijeme odmora
       haptic(12);
-      const [now, ...others] = [s, ...entry.sets.filter(x => x !== s && x.done && !setProblem(x))].map(x => ({ reps: Number(x.reps), kg: parseKg(x.kg) }));
+      const [now, ...others] = [s, ...entry.sets.filter(x => x !== s && x.done && !setProblem(x))].map(x => ({ reps: Number(x.reps), kg: parseKg(x.kg), ...unit }));
       if (record && beats(now, bestSet([record, ...others]))) toast(`Novi rekord 🏆 ${recordText(now)}`);
       beginRest();
     }
@@ -207,16 +230,17 @@ async function openSets(ex, active, workouts, onChange) {
     const up = last && suggestKg(last.sets, metaOf(ex.id).goal);
     box.innerHTML = `
       <h3>${escapeHtml(ex.name)}</h3>
+      ${work.max == null ? '' : `<div class="pair-info"><div><small>Počni s</small><b>${work.estimated ? '~' : ''}${formatKg(work.start)}</b></div><div><small>Max</small><b>${formatKg(work.max)}${work.reps ? ` × ${work.reps}` : ''}</b></div></div>`}
       <div class="last">${last ? `Zadnje: ${escapeHtml(formatSets(last.sets))}` : 'Prvi put'}${record ? `<br>Rekord: ${recordText(record)}` : ''}</div>
       ${metaButton(ex.id)}
       ${last ? `<div class="fill-btns" data-fills>
         <button class="btn ghost glass press" data-fill>${up ? 'Kao prošli put' : 'Popuni kao prošli put'}</button>
         ${up ? `<button class="btn primary press" data-fill-up>Probaj ${formatKg(up)} ↑</button>` : ''}
       </div>` : ''}
-      <div class="set-grid"><span>#</span><span>Ponavljanja</span><span>kg</span><span>✓</span><span></span>
+      <div class="set-grid"><span>#</span><span>${ex.unit === 's' ? 'Sekunde' : 'Ponavljanja'}</span><span>kg</span><span>✓</span><span></span>
       ${entry.sets.map((s, si) => `
         <span class="set-no">${si + 1}</span>
-        <input class="field glass" inputmode="numeric" data-s="${si}" data-k="reps" aria-label="Ponavljanja, ${si + 1}. serija" value="${escapeHtml(s.reps)}" placeholder="0">
+        <input class="field glass" inputmode="numeric" data-s="${si}" data-k="reps" aria-label="Ponavljanja, ${si + 1}. serija" value="${escapeHtml(s.reps)}" placeholder="${ex.target ?? 0}">
         <input class="field glass" inputmode="decimal" data-s="${si}" data-k="kg" aria-label="Kilaža, ${si + 1}. serija" value="${escapeHtml(s.kg)}" placeholder="—">
         <button class="set-check press" data-tick="${si}" aria-label="${si + 1}. serija odrađena"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
         <button class="x press" data-rm="${si}" aria-label="Makni seriju">×</button>`).join('')}
@@ -246,6 +270,7 @@ async function openSets(ex, active, workouts, onChange) {
       touch();
       onChange();
     }));
+    box.querySelectorAll('input[data-k=kg]').forEach(i => bindWheel(i, box.querySelector(`[data-rm="${i.dataset.s}"]`), () => work.start));
     box.querySelectorAll('[data-tick]').forEach(b => b.addEventListener('click', () => tickSet(Number(b.dataset.tick), mark)));
     const fillWith = sets => { entry.sets = sets; haptic(); saveActive(active); onChange(); draw(); };
     box.querySelector('[data-fill]')?.addEventListener('click', () => fillWith(fillFromLast(last.sets)));
@@ -257,7 +282,7 @@ async function openSets(ex, active, workouts, onChange) {
     }));
     box.querySelector('[data-add]').addEventListener('click', () => {
       const prev = entry.sets.at(-1);
-      entry.sets.push({ reps: prev?.reps ?? '', kg: prev?.kg ?? '', ...(prev?.planned && { planned: true }) });
+      entry.sets.push({ reps: prev?.reps ?? '', kg: prev ? prev.kg : kgText(work.start), ...unit, ...(prev?.planned && { planned: true }) });
       haptic();
       saveActive(active); onChange(); draw(true);
     });
@@ -285,9 +310,11 @@ async function finish(c, active) {
   const planned = countPlanned(active.entries);
   if (!entries.length) { toast(planned ? 'Označi ✓ na serijama koje si odradio' : 'Upiši barem jednu seriju'); return; }
   const day = workoutDay(active.entries.filter(e => entries.some(x => x.exerciseId === e.exerciseId)));
+  const missing = dailyAsExercises(loadDaily(), dayKey()).filter(e => e.category === day && !entries.some(x => x.exerciseId === e.id)).map(e => e.name);
+  const daily = missing.length ? ` Iz dnevnog izazova još nije upisano: ${missing.join(', ')}.` : '';
   const skipped = planned ? ` Bez ✓ i neće se spremiti: ${planned} ${serija(planned)}.` : '';
-  if (!await confirmDialog(`Završiti trening? Sprema se: ${vjezbi(entries.length)}.${skipped}`, { ok: 'Završi' })) return;
-  // Namjerno ne dira težine vježbi – njih mijenja samo korisnik.
+  if (!await confirmDialog(`Završiti trening? Sprema se: ${vjezbi(entries.length)}.${skipped}${daily}`, { ok: 'Završi' })) return;
+  // Početna i max težina izvode se iz ovog treninga (logic/working.js).
   const records = newRecords(entries, (await db.getAll('workouts')).filter(w => w.id !== active.id));
   const duration = workoutSeconds(active);
   await db.put('workouts', { id: active.id, date: active.date, day, entries, ...(duration && { duration }) });
@@ -295,5 +322,6 @@ async function finish(c, active) {
   haptic([12, 60, 18]);
   stopRest();
   toast(records.length ? `Trening spremljen 🏆 ${records.length} ${plural(records.length, 'rekord', 'rekorda', 'rekorda')}` : 'Trening spremljen 💪');
+  refreshGrid();
   render(c);
 }

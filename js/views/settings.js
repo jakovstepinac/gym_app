@@ -8,6 +8,7 @@ import { BODY_KEY, loadBody } from './body.js';
 import { REST_OPTIONS } from '../logic/rest.js';
 import { restSecs, setRestSecs } from './rest.js';
 import { haptic } from '../motion.js';
+import { screenOffPing, setScreenOffPing, primeSound, ping, startTrack } from '../sound.js';
 
 const ACTIVE = 'activeWorkout';
 const readActive = () => { try { return JSON.parse(localStorage.getItem(ACTIVE) ?? 'null'); } catch { return null; } };
@@ -51,6 +52,8 @@ export async function render(c) {
       <h3>Odmor između serija</h3>
       <p>Kreće kad na seriji dodirneš ✓.</p>
       <div class="chips">${REST_OPTIONS.map(n => `<button class="chip press" data-rest="${n}">${n ? `${n} s` : 'Isklj.'}</button>`).join('')}</div>
+      <div class="target-row ping-row"><button class="set-check press" data-bgping aria-label="Ping s ugašenim ekranom"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><span>Ping s ugašenim ekranom (proba)<small>štedi bateriju, ali može zaustaviti glazbu</small></span></div>
+      <button class="btn ghost glass press" data-pingtest style="width:100%">Isprobaj ping</button>
     </section>
     <section class="settings glass">
       <h3>Animacije</h3>
@@ -75,6 +78,18 @@ export async function render(c) {
   const paintRest = () => chips.forEach(b => { const on = Number(b.dataset.rest) === restSecs(); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   paintRest();
   chips.forEach(b => b.addEventListener('click', () => { setRestSecs(b.dataset.rest); haptic(); paintRest(); }));
+  const bg = c.querySelector('[data-bgping]'), testBtn = c.querySelector('[data-pingtest]');
+  const paintBg = () => {
+    bg.classList.toggle('on', screenOffPing()); bg.setAttribute('aria-pressed', String(screenOffPing()));
+    testBtn.textContent = screenOffPing() ? 'Isprobaj: ugasi ekran, ping za 20 s' : 'Isprobaj ping';
+  };
+  paintBg();
+  bg.addEventListener('click', () => { setScreenOffPing(!screenOffPing()); haptic(); paintBg(); });
+  testBtn.addEventListener('click', async () => {
+    primeSound();
+    if (!screenOffPing()) { setTimeout(ping, 150); return; }
+    toast(await startTrack(20) ? 'Ugasi ekran – ping za 20 s' : 'Zvuk nije krenuo');
+  });
   c.querySelector('[data-export]')?.addEventListener('click', () =>
     shareOrDownload(`gym-vjezbe-${today()}.txt`, exportUserExercises(missing), 'text/plain'));
 

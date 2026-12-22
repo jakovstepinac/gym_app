@@ -1,10 +1,10 @@
 import { db } from '../db.js';
 import { BUILTIN_EXERCISES } from '../data/builtin-exercises.js';
 import { mergeExercises, groupExercises, CATEGORIES } from '../logic/exercises.js';
-import { currentKg, formatKg, seedWeights } from '../logic/weights.js';
+import { seedWeights } from '../logic/weights.js';
 import { POSES } from '../anim/poses.js';
 import { drawStickman } from '../anim/stickman.js';
-import { openWeightSheet, getWeights, countTo } from './weight-sheet.js';
+import { openWeightSheet, loadWorking, paintPair } from './weight-sheet.js';
 import { openExerciseDetail } from './exercise-detail.js';
 import { openExerciseForm } from './exercise-form.js';
 
@@ -87,8 +87,8 @@ export function replayCascade(el) {
 }
 
 async function kgMap(groups) {
-  const all = groups.flatMap(g => g.items);
-  return new Map(await Promise.all(all.map(async e => [e.id, currentKg(await getWeights(e.id))])));
+  const all = groups.flatMap(g => g.items), workouts = await db.getAll('workouts');
+  return new Map(await Promise.all(all.map(async e => [e.id, await loadWorking(e.id, workouts)])));
 }
 
 export async function render(c) {
@@ -104,17 +104,10 @@ async function fillCategory(animate = false) {
   if (animate) replayCascade(el);
   const n = groupedGrid(el, groups, (ex, i) => {
     const { card, pill } = exerciseCard(ex, i);
-    const kg = kgs.get(ex.id);
-    pill.classList.add(kg == null ? 'empty' : 'has');
-    pill.textContent = formatKg(kg);
+    paintPair(pill, kgs.get(ex.id));
     pill.addEventListener('click', async e => {
       e.stopPropagation();
-      const before = currentKg(await getWeights(ex.id));
-      const next = await openWeightSheet(ex);
-      if (next === undefined) return;
-      pill.classList.toggle('has', next != null);
-      pill.classList.toggle('empty', next == null);
-      countTo(pill, before, next, formatKg);
+      if (await openWeightSheet(ex)) paintPair(pill, await loadWorking(ex.id));
     });
     card.addEventListener('click', () => openExerciseDetail(ex, { onClose: () => fillCategory() }));
     return card;

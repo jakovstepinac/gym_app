@@ -2,6 +2,7 @@
 // Isti naziv kao korisnikova vježba => spoji se s njom (njen id i težine ostaju).
 const ex = (id, name, category, group, kg, instructions, mistakes) =>
   ({ id, name, category, group, kg, animation: id, instructions, mistakes });
+const timed = e => ({ ...e, unit: 's' }); // izdržaj: upisuju se sekunde
 
 export const BUILTIN_EXERCISES = [
   // ---------- LEGS: Noge ----------
@@ -33,6 +34,13 @@ export const BUILTIN_EXERCISES = [
   ex('ab-crunch', 'Ab crunch mašina', 'legs', 'Trbuh', 40,
     'Sjedni, stopala ispod valjka, uhvati ručke. Savij trup prema naprijed stežući trbuh, ne povlači rukama, pa se polako vrati.',
     ['Povlačenje rukama umjesto trbuhom', 'Prebrz povratak']),
+  // ---------- LEGS: Držanje ----------
+  ex('bird-dog', 'Bird dog', 'legs', 'Držanje', null,
+    'Na sve četiri. Istodobno ispruži jednu ruku naprijed i suprotnu nogu natrag, zadrži 2–3 s, pa zamijeni strane. Trup miruje. 2 × 8 po strani.',
+    ['Kukovi se okreću u stranu', 'Donji dio leđa propada']),
+  timed(ex('bocni-plank', 'Bočni plank', 'legs', 'Držanje', null,
+    'Podlaktica ispod ramena, tijelo u ravnoj liniji od glave do stopala. Podigni kukove i zadrži, pa ponovi na drugoj strani. 2 × 20–30 s po strani.',
+    ['Kukovi propadaju', 'Rame se diže prema uhu'])),
 
   // ---------- PUSH: Prsa ----------
   ex('push-masina', 'Push mašina', 'push', 'Prsa', 35,
@@ -52,7 +60,7 @@ export const BUILTIN_EXERCISES = [
     'Stoj uspravno, bučice uz bokove, laktovi blago savijeni. Podigni ruke u stranu do visine ramena, pa ih polako spusti.',
     ['Zamah trupom', 'Dizanje iznad visine ramena']),
   ex('bocno-vucenje-kabla', 'Bočno vučenje kabla', 'push', 'Ramena', null,
-    'Stani bočno uz donju sajlu, ručku primi suprotnom rukom ispred tijela. Podigni ruku u stranu do visine ramena, pa polako spusti.',
+    'Namjesti kolotur na visinu boka i stani bočno uz stalak. Ručku primi rukom koja je dalje od stalka, sajla ide ispred tijela. Podigni ruku u stranu do visine ramena, pa polako spusti.',
     ['Trup se naginje od sajle', 'Savijanje lakta tijekom pokreta']),
   // ---------- PUSH: Triceps ----------
   ex('pushdown', 'Pushdown', 'push', 'Triceps', 25,
@@ -62,8 +70,15 @@ export const BUILTIN_EXERCISES = [
     'Sajla na pola visine, leđima prema sajli, trup nagnut ~45°. Ruke iz položaja iza glave ispruži naprijed-gore, radi samo triceps, pa polako vrati.',
     ['Laktovi se šire u stranu', 'Pokret iz ramena umjesto iz lakta']),
   ex('jednorucni-pushdown', 'Jednoručni pushdown (bez nastavka)', 'push', 'Triceps', 12.5,
-    'Primi sam kabel jednom rukom, lakat uz tijelo. Ispruži ruku prema dolje do kraja, pa je polako vrati.',
-    ['Lakat se pomiče naprijed', 'Rotiranje trupa']),
+    'Kolotur je gore. Okreni se leđima stalku i nasloni nadlakticu uz stalak, sam kabel primi jednom rukom. Ispruži ruku prema dolje samo iz lakta, pa je polako vrati.',
+    ['Nadlaktica se odmiče od stalka', 'Rotiranje trupa']),
+  // ---------- PUSH: Držanje ----------
+  timed(ex('istezanje-prsa', 'Istezanje prsa uz dovratak', 'push', 'Držanje', null,
+    'Podlakticu osloni na dovratak, lakat u visini ramena. Zakorači naprijed dok ne osjetiš lagano istezanje prsa i mirno diši. 2 × 30 s po strani.',
+    ['Izvijanje donjeg dijela leđa', 'Istezanje na silu, do boli'])),
+  ex('andeli-uza-zid', 'Anđeli uza zid', 'push', 'Držanje', null,
+    'Leđa, glava i ruke uza zid, stopala malo naprijed. Iz položaja „ruke uvis” klizi rukama gore pa polako natrag. 2 × 10.',
+    ['Donji dio leđa odvaja se od zida', 'Ramena se dižu prema ušima']),
 
   // ---------- PULL: Leđa ----------
   ex('vertical-traction', 'Vertical traction', 'pull', 'Leđa', 60,
@@ -110,4 +125,11 @@ export const BUILTIN_EXERCISES = [
   ex('wrist-curl', 'Pregib zapešća', 'pull', 'Podlaktica', null,
     'Sjedni, podlaktice na bedrima, šipka u podhvatu, zapešća preko koljena. Spusti šipku savijajući zapešća, pa je podigni samo pokretom zapešća.',
     ['Pomicanje podlaktica', 'Prevelika težina – kratki pokret']),
+  // ---------- PULL: Držanje ----------
+  ex('face-pull', 'Face pull', 'pull', 'Držanje', null,
+    'Sajla u visini lica, uže u obje ruke. Povuci prema licu tako da laktovi idu visoko i natrag, stisni lopatice, pa polako vrati. Lagana težina, 2–3 × 12.',
+    ['Prevelika težina i zabacivanje trupa', 'Laktovi padaju prema dolje']),
+  ex('macka-krava', 'Mačka-krava', 'pull', 'Držanje', null,
+    'Na sve četiri, dlanovi ispod ramena, koljena ispod kukova. Polako zaobli leđa prema gore, pa ih lagano spusti i podigni pogled. 8–10 mirnih ponavljanja.',
+    ['Prebrzo njihanje', 'Pokret samo iz vrata']),
 ];

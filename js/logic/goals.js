@@ -30,14 +30,16 @@ export function fillSuggested(sets, goal, kg) {
   return fillFromLast(sets.map(s => (s.kg === top ? { reps: goal.reps, kg } : s)));
 }
 
-/** { [exerciseId]: { note, goal } } – prazno i neispravno se izbacuje. */
+/** { [exerciseId]: { note, goal, start? } }; start = ručno upisana početna težina – prazno i neispravno se izbacuje. */
+const validStart = s => (typeof s?.kg === 'number' && s.kg >= 0 && s.kg <= MAX_KG && !Number.isNaN(Date.parse(s.date)) ? { kg: s.kg, date: s.date } : null);
 export function normalizeMeta(raw) {
   const out = {};
   if (!raw || typeof raw !== 'object') return out;
   for (const [id, m] of Object.entries(raw)) {
     const note = typeof m?.note === 'string' ? m.note.trim().slice(0, NOTE_MAX) : '';
     const goal = validGoal(m?.goal);
-    if (note || goal) out[id] = { note, goal };
+    const start = validStart(m?.start);
+    if (note || goal || start) out[id] = { note, goal, ...(start && { start }) };
   }
   return out;
 }

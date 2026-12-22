@@ -1,11 +1,12 @@
 // Kartica dnevnog izazova (doma): odabrane vježbe -> streak.
-import { CATALOG, dayKey, addDays, completeDays, idsOn, setPlan, streak, restedDays, week, parseTarget, formatTarget, formatSeconds, normalizeDaily, toggleDone, normalizeTimer, timerLeft } from '../logic/daily.js';
+import { gymDays, CATALOG, dayKey, addDays, completeDays, idsOn, setPlan, streak, restedDays, week, parseTarget, formatTarget, formatSeconds, normalizeDaily, toggleDone, normalizeTimer, timerLeft } from '../logic/daily.js';
 import { plural } from '../logic/workouts.js';
 import { POSES } from '../anim/poses.js';
 import { drawStickman, animateStickman } from '../anim/stickman.js';
 import { openSheet } from './sheet.js';
 import { toast, confirmDialog } from './dialog.js';
 import { haptic } from '../motion.js';
+import { primeSound, ping } from '../sound.js';
 
 export const DAILY_KEY = 'daily';
 const TIMER_KEY = 'dailyTimer';
@@ -23,7 +24,9 @@ const CROP = { sklekovi: '0 56 100 42', plank: '0 62 100 36', zgibovi: '12 0 76 
 const FRAME = { sklekovi: 0, plank: 0 }; // ostale su prepoznatljivije u završnom položaju
 const dana = n => `${n} ${plural(n, 'dan', 'dana', 'dana')}`;
 
-const doneDays = data => completeDays(data.log, k => idsOn(data, k));
+let gym = new Set(); // dani s treningom, iz baze
+export const setGymDays = workouts => { gym = gymDays(workouts); };
+const doneDays = data => new Set([...completeDays(data.log, k => idsOn(data, k)), ...gym]);
 
 function icon(id) {
   const svg = document.createElementNS(NS, 'svg');
@@ -44,7 +47,9 @@ export function renderDaily(el, { just } = {}) {
   const rested = data.restDay ? restedDays(days, today) : new Set();
   const left = ids.filter(id => !doneToday.includes(id)).length;
   const canRest = data.restDay && streak(days, addDays(today, 1), data).current > 0;
-  const msg = s.todayDone ? 'Dan odrađen! Vidimo se sutra.'
+  const trained = gym.has(today); // na dan treninga izazov se preskače
+  const msg = trained ? 'Trening je odrađen – izazov se danas preskače, a streak raste.'
+    : s.todayDone ? 'Dan odrađen! Vidimo se sutra.'
     : s.current && canRest ? `Još ${left} za danas · smiješ i odmoriti, streak ostaje`
     : s.current ? `Odradi danas da streak ne pukne · još ${left}`
     : 'Odradi sve vježbe i kreni sa streakom.';
@@ -70,7 +75,7 @@ export function renderDaily(el, { just } = {}) {
     </section>`;
 
   const list = el.querySelector('.daily-list');
-  for (const ex of ids.map(exOf)) {
+  for (const ex of trained ? [] : ids.map(exOf)) {
     const done = doneToday.includes(ex.id);
     const row = document.createElement('button');
     row.className = `daily-row press ${done ? 'done' : ''} ${just === ex.id ? 'just' : ''}`;
@@ -159,6 +164,7 @@ function openTimer(state) {
   const finish = () => {
     end();
     navigator.vibrate?.([200, 100, 200]);
+    ping();
     timeEl.textContent = 'Gotovo!';
     box.classList.add('finished');
     mark(state.id, true);
@@ -166,6 +172,7 @@ function openTimer(state) {
   };
   go.addEventListener('click', () => {
     if (over) return;
+    primeSound();
     if (state.startedAt) { state = { ...state, left: timerLeft(state), startedAt: null }; stop(); }
     else { state = { ...state, startedAt: Date.now() }; haptic(12); run(); }
     localStorage.setItem(TIMER_KEY, JSON.stringify(state));

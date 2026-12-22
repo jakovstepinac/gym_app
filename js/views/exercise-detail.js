@@ -1,11 +1,11 @@
 import { db } from '../db.js';
 import { POSES } from '../anim/poses.js';
 import { animateStickman, drawStickman } from '../anim/stickman.js';
-import { currentKg, formatKg } from '../logic/weights.js';
+import { formatKg } from '../logic/weights.js';
 import { thinPoints } from '../logic/stats.js';
 import { exerciseHistory, bestFromWorkouts } from '../logic/records.js';
 import { formatSets } from '../logic/workouts.js';
-import { openWeightSheet, getWeights, countTo, escapeHtml } from './weight-sheet.js';
+import { openWeightSheet, getWeights, loadWorking, paintPair, escapeHtml } from './weight-sheet.js';
 import { openExerciseForm } from './exercise-form.js';
 import { openScreen, screenHead, isScreenOpen } from './screen.js';
 import { confirmDialog, toast } from './dialog.js';
@@ -29,7 +29,7 @@ export async function openExerciseDetail(ex, { onClose } = {}) {
   opening = true;
   let weights, workouts;
   try { [weights, workouts] = await Promise.all([getWeights(ex.id), db.getAll('workouts')]); } finally { opening = false; }
-  const kg = currentKg(weights);
+  const pair = await loadWorking(ex.id, workouts);
   const anim = POSES[ex.animation];
   const s = openScreen();
   const c = s.el;
@@ -40,9 +40,9 @@ export async function openExerciseDetail(ex, { onClose } = {}) {
     <article class="detail glass">
       <div class="stage">${anim ? '<svg></svg>' : '<div class="no-anim">bez animacije</div>'}</div>
       <div class="section">
-        <h3>Moja težina</h3>
+        <h3>Moje težine</h3>
         <div class="weight-row">
-          <button class="weight-pill glass press ${kg == null ? 'empty' : 'has'}">${formatKg(kg)}</button>
+          <button class="weight-pill glass press"></button>
           <span style="color:var(--muted);font-size:13px">dodirni za promjenu</span>
         </div>
         <div data-meta-slot></div>
@@ -65,10 +65,7 @@ export async function openExerciseDetail(ex, { onClose } = {}) {
   async function removeWeight(id) {
     if (!await confirmDialog('Obrisati ovu upisanu težinu?', { ok: 'Obriši', danger: true })) return;
     await db.delete('weights', id);
-    const kgNow = currentKg(await getWeights(ex.id));
-    pill.textContent = formatKg(kgNow);
-    pill.classList.toggle('has', kgNow != null);
-    pill.classList.toggle('empty', kgNow == null);
+    paintPair(pill, await loadWorking(ex.id, workouts));
     await history();
     toast('Težina obrisana');
   }
@@ -95,13 +92,10 @@ export async function openExerciseDetail(ex, { onClose } = {}) {
   c.querySelector('[data-back]').addEventListener('click', s.close);
 
   const pill = c.querySelector('.weight-pill');
+  paintPair(pill, pair);
   pill.addEventListener('click', async () => {
-    const before = currentKg(await getWeights(ex.id));
-    const next = await openWeightSheet(ex);
-    if (next === undefined) return;
-    pill.classList.toggle('has', next != null);
-    pill.classList.toggle('empty', next == null);
-    countTo(pill, before, next, formatKg);
+    if (!await openWeightSheet(ex)) return;
+    paintPair(pill, await loadWorking(ex.id, workouts));
     await history();
   });
 

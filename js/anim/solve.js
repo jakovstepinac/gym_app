@@ -1,6 +1,6 @@
 // Kostur stickmana: duljine kostiju su fiksne, a ruke i noge se računaju iz ciljnih točaka (inverzna kinematika).
 // Frame: { hip:[x,y], t: kut trupa (°; 0 = desno, 90 = dolje, -90 = gore), lh/rh: ciljevi šaka, lf/rf: ciljevi stopala,
-//          fa?: kut stopala (prsti), ha?: kut šake, s?: podizanje utega 0..1 }
+//          arch?: zaobljenost leđa, hd?: nagib glave, fa?: kut stopala (prsti), ha?: kut šake, s?: podizanje utega 0..1 }
 export const L = { torso: 26, head: 8, upper: 14, fore: 14, thigh: 18, shin: 18, foot: 6, hand: 5 };
 
 const rad = d => (d * Math.PI) / 180;
@@ -22,7 +22,7 @@ export function solve(anim, f) {
   const b = { la: 1, ra: 1, ll: -1, rl: -1, ...anim.bend };
   const hip = f.hip;
   const neck = along(hip, f.t, L.torso);
-  const head = along(neck, f.t, L.head);
+  const head = along(neck, f.t + (f.hd ?? 0), L.head);
   const [lElbow, lHand] = ik(neck, f.lh, L.upper, L.fore, b.la);
   const [rElbow, rHand] = ik(neck, f.rh, L.upper, L.fore, b.ra);
   const [lKnee, lFoot] = ik(hip, f.lf, L.thigh, L.shin, b.ll);

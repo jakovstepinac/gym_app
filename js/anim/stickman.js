@@ -15,6 +15,11 @@ function el(name, attrs = {}) {
   return e;
 }
 const setLine = (l, a, b) => { l.setAttribute('x1', a[0]); l.setAttribute('y1', a[1]); l.setAttribute('x2', b[0]); l.setAttribute('y2', b[1]); };
+/** Trup; arch > 0 = zaobljen (iznad crte kuk–vrat). */
+const setSpine = (p, [x1, y1], [x2, y2], arch) => {
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1, k = (2 * arch) / len;
+  p.setAttribute('d', `M${x1} ${y1}Q${(x1 + x2) / 2 - (y2 - y1) * k * -1} ${(y1 + y2) / 2 + (x2 - x1) * k} ${x2} ${y2}`);
+};
 const setCircle = (c, p) => { c.setAttribute('cx', p[0]); c.setAttribute('cy', p[1]); };
 const list = at => (Array.isArray(at) ? at : [at]);
 
@@ -50,6 +55,10 @@ function makePart(p) {
     g.append(l); if (pad) g.append(pad);
     return { node: g, update: j => { const t = pointOf(j, p.to); setLine(l, p.pivot, t); if (pad) setCircle(pad, t); } };
   }
+  if (p.type === 'hang') {
+    const l = el('polyline', { class: 'sm-lever sm-hang' });
+    return { node: l, update: j => { const [x, y] = pointOf(j, p.to); l.setAttribute('points', `${p.pivot} ${x},${p.pivot[1]} ${x},${y + 4}`); } };
+  }
   if (p.type === 'cable') {
     const g = el('g');
     const ls = list(p.to).map(() => el('line', { class: 'sm-cable' }));
@@ -81,7 +90,7 @@ function setup(svg, anim) {
   parts.filter(p => !p.front).forEach(p => svg.append(p.node));
 
   const bones = BONES.map(([a, b, back]) => {
-    const l = el('line', { class: back && !anim.front ? 'sm-bone sm-back' : 'sm-bone' });
+    const l = el(a === 'neck' && b === 'hip' ? 'path' : 'line', { class: back && !anim.front ? 'sm-bone sm-back' : 'sm-bone' });
     svg.append(l);
     return { a, b, l };
   });
@@ -94,7 +103,8 @@ function setup(svg, anim) {
     const j = to ? solveBetween(anim, f, to, t) : solve(anim, f);
     if (to) f = lerpFrame(f, to, t);
     for (const { a, b, l } of bones) {
-      if (j[a] && j[b]) { setLine(l, j[a], j[b]); l.style.display = ''; } else l.style.display = 'none';
+      if (l.tagName === 'path') setSpine(l, j.neck, j.hip, f.arch ?? 0);
+      else if (j[a] && j[b]) { setLine(l, j[a], j[b]); l.style.display = ''; } else l.style.display = 'none';
     }
     setCircle(head, j.head);
     parts.forEach(p => p.update(j, f));

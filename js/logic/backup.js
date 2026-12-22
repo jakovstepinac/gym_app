@@ -1,5 +1,5 @@
 import { MAX_KG } from './weights.js';
-import { MAX_REPS } from './workouts.js';
+import { maxReps } from './workouts.js';
 import { normalizeDaily } from './daily.js';
 import { normalizeMeta } from './goals.js';
 import { normalizeBody } from './body.js';
@@ -11,7 +11,7 @@ const LABELS = { push: 'PUSH', pull: 'PULL', legs: 'LEGS' };
 const str = v => typeof v === 'string' && v.length > 0;
 const date = v => str(v) && !Number.isNaN(Date.parse(v));
 const kg = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_KG;
-const set = s => Number.isInteger(s?.reps) && s.reps >= 1 && s.reps <= MAX_REPS && (s.kg === null || kg(s.kg));
+const set = s => Number.isInteger(s?.reps) && s.reps >= 1 && s.reps <= maxReps(s.unit) && (s.kg === null || kg(s.kg));
 const entry = e => str(e?.name) && Array.isArray(e.sets) && e.sets.every(set);
 const VALID = {
   exercises: e => str(e?.id) && str(e.name) && CATS.includes(e.category),

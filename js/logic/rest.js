@@ -1,5 +1,5 @@
 // Odmor između serija. Sprema se VRIJEME ZAVRŠETKA, pa odbrojavanje preživi zatvaranje aplikacije.
-export const REST_OPTIONS = [0, 60, 90, 120, 180]; // sekunde; 0 = isključeno
+export const REST_OPTIONS = [0, 60, 90, 120, 150, 180]; // sekunde; 0 = isključeno
 const DEFAULT = 90;
 const KEEP_MS = 10 * 60 * 1000; // koliko dugo nakon isteka još ima smisla javiti "gotovo"
 

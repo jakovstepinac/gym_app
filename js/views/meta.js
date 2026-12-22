@@ -36,7 +36,7 @@ export function metaForm(box, ex, onDone) {
     const next = parseGoal(a.value, b.value);
     [a, b].forEach(i => i.classList.toggle('invalid', next === undefined));
     if (next === undefined) { toast('Upiši npr. 3 × 10 ili ostavi oba prazna'); return; }
-    saveMeta(ex.id, { note: box.querySelector('[data-note]').value, goal: next });
+    saveMeta(ex.id, { ...metaOf(ex.id), note: box.querySelector('[data-note]').value, goal: next });
     onDone();
   });
 }

@@ -3,6 +3,7 @@ import { db } from '../db.js';
 import { cleanEntries, setProblem, sameSets, formatSets, formatMinutes, workoutDay } from '../logic/workouts.js';
 import { getExercises, LABELS } from './exercises.js';
 import { escapeHtml } from './weight-sheet.js';
+import { bindWheel } from './wheel.js';
 import { openSheet } from './sheet.js';
 import { confirmDialog, toast } from './dialog.js';
 
@@ -27,7 +28,7 @@ export function openWorkout(w, title, onChange) {
   }
 
   function edit() {
-    const entries = w.entries.map(e => ({ ...e, sets: e.sets.map(s => ({ reps: String(s.reps), kg: s.kg == null ? '' : String(s.kg).replace('.', ',') })) }));
+    const entries = w.entries.map(e => ({ ...e, sets: e.sets.map(s => ({ reps: String(s.reps), kg: s.kg == null ? '' : String(s.kg).replace('.', ','), ...(s.unit && { unit: s.unit }) })) }));
     const problem = s => (String(s.reps).trim() === '' ? 'reps' : setProblem(s));
     const draw = () => {
       const top = box.querySelector('.sheet-scroll')?.scrollTop ?? 0;
@@ -55,10 +56,11 @@ export function openWorkout(w, title, onChange) {
         entries[i.dataset.e].sets[i.dataset.s][i.dataset.k] = i.value;
         mark(i.dataset.e, i.dataset.s);
       }));
+      box.querySelectorAll('input[data-k=kg]').forEach(i => bindWheel(i, i.nextElementSibling));
       box.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => { entries[b.dataset.e].sets.splice(Number(b.dataset.rm), 1); draw(); }));
       box.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => {
         const { sets } = entries[b.dataset.add];
-        sets.push({ reps: '', kg: '', ...sets.at(-1) });
+        sets.push({ reps: '', kg: '', ...(entries[b.dataset.add].exerciseId === 'daily-plank' && { unit: 's' }), ...sets.at(-1) });
         draw();
       }));
       box.querySelector('[data-cancel]').addEventListener('click', view);

@@ -2,15 +2,17 @@
 import { startRest, restLeft, extendRest, normalizeRest, normalizeRestSecs } from '../logic/rest.js';
 import { formatSeconds } from '../logic/daily.js';
 import { haptic } from '../motion.js';
+import { primeSound, ping, screenOffPing, startTrack, stopTrack, trackPlaying } from '../sound.js';
 
 const KEY = 'rest', SECS_KEY = 'restSecs';
-let rest = null, bar = null, tick = null, lock = null, announced = false;
+let rest = null, bar = null, tick = null, lock = null, announced = false, pinged = false;
 
 export const restSecs = () => normalizeRestSecs(localStorage.getItem(SECS_KEY));
 export const setRestSecs = n => localStorage.setItem(SECS_KEY, String(n));
 
 export function beginRest() {
   const secs = restSecs();
+  primeSound();
   if (secs) show(startRest(secs));
 }
 
@@ -27,6 +29,7 @@ export function stopRest() {
   tick = rest = null;
   localStorage.removeItem(KEY);
   releaseScreen();
+  stopTrack();
   if (!bar) return;
   const old = bar;
   bar = null;
@@ -36,7 +39,7 @@ export function stopRest() {
 
 function show(next) {
   rest = next;
-  announced = false;
+  announced = pinged = false;
   localStorage.setItem(KEY, JSON.stringify(rest));
   if (!bar) {
     bar = document.createElement('div');
@@ -53,7 +56,13 @@ function show(next) {
   clearInterval(tick);
   tick = setInterval(paint, 250);
   paint();
-  if (rest) keepScreenOn();
+  if (rest && restLeft(rest)) alarm(rest);
+}
+
+/** Uz ping s ugašenim ekranom ekran se ne drži upaljen; ako zapis ne krene, vrijedi stari način. */
+async function alarm(mine) {
+  if (screenOffPing() && await startTrack((mine.endsAt - Date.now()) / 1000)) { releaseScreen(); return; }
+  if (rest === mine) keepScreenOn();
 }
 
 function paint() {
@@ -64,6 +73,10 @@ function paint() {
   bar.querySelector('[data-label]').textContent = left ? 'Odmor' : 'Odmor gotov';
   bar.querySelector('[data-left]').textContent = left ? formatSeconds(left) : 'Kreni!';
   bar.querySelector('[data-fill]').style.transform = `scaleX(${Math.min(1, left / rest.total)})`;
+  if (!left && !pinged) {
+    pinged = true;
+    if (!trackPlaying() && Date.now() - rest.endsAt < 5000) ping(); // zapis zapišti sam
+  }
   // vibracija radi samo dok je aplikacija na ekranu; inače se javi čim se vratiš
   if (left || announced || document.visibilityState !== 'visible') return;
   announced = true;
@@ -78,7 +91,7 @@ async function keepScreenOn() {
   try {
     const got = await navigator.wakeLock?.request('screen');
     if (!got) return;
-    if (!rest || announced || lock) { got.release().catch(() => {}); return; }
+    if (!rest || announced || lock || trackPlaying()) { got.release().catch(() => {}); return; }
     lock = got;
     got.addEventListener('release', () => { if (lock === got) lock = null; });
   } catch {} // npr. štednja baterije
@@ -88,5 +101,5 @@ function releaseScreen() { lock?.release().catch(() => {}); lock = null; }
 document.addEventListener('visibilitychange', () => {
   if (!rest || document.visibilityState !== 'visible') return;
   paint();
-  if (rest && !announced) keepScreenOn();
+  if (rest && !announced && !trackPlaying()) keepScreenOn();
 });
