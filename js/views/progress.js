@@ -3,8 +3,12 @@ import { needsPhotoReminder, fitWithin } from '../logic/progress.js';
 import { confirmDialog, toast } from './dialog.js';
 import { backStack } from '../back.js';
 import { slideSwap, reducedMotion } from '../motion.js';
-import { monthCount, weekStreak, weeklyCounts, splitCounts, setsInMonth, weightGains } from '../logic/stats.js';
+import { monthCount, weekStreak, weeklyCounts, splitCounts, setsInMonth, weightGains, monthSummary } from '../logic/stats.js';
 import { trainedWeights } from '../logic/records.js';
+import { completeDays, idsOn } from '../logic/daily.js';
+import { formatMinutes } from '../logic/workouts.js';
+import { loadDaily } from './daily.js';
+import { renderBody } from './body.js';
 import { getExercises } from './exercises.js';
 import { escapeHtml } from './weight-sheet.js';
 
@@ -77,6 +81,8 @@ async function renderStats(c) {
       <div class="stat glass" style="--i:${i}"><strong data-count="${n}">0</strong><span>${label}</span></div>`).join('')}
     </div>
 
+    <section class="chart-card glass month-card" style="--i:4" data-month></section>
+
     <section class="chart-card glass" style="--i:4">
       <h3>Treninzi po tjednima</h3>
       <svg class="bars" viewBox="0 0 100 46" preserveAspectRatio="none">
@@ -105,9 +111,38 @@ async function renderStats(c) {
       : '<p class="muted">Kad na treningu digneš više nego prije, ovdje vidiš koliko si napredovao.</p>'}
     </section>`;
 
+  renderMonth(c.querySelector('[data-month]'), workouts, now);
+
   // brojanje samo pri prvom prikazu; osvježavanje pokaže broj odmah
   const settled = !!c.closest('.settled');
   c.querySelectorAll('[data-count]').forEach(el => (settled ? (el.textContent = el.dataset.count) : countUp(el, Number(el.dataset.count))));
+}
+
+/** Mjesečni pregled s usporedbom; tekući mjesec se uspoređuje s istim brojem dana prošlog. */
+function renderMonth(el, workouts, now, back = 0) {
+  const daily = loadDaily();
+  const days = completeDays(daily.log, k => idsOn(daily, k));
+  const at = n => new Date(now.getFullYear(), now.getMonth() - n, 1);
+  const sum = (d, toDay) => monthSummary(workouts, days, d.getFullYear(), d.getMonth(), toDay);
+  const d = at(back), cur = sum(d), prev = sum(at(back + 1), back ? 31 : now.getDate());
+  const first = [...workouts.map(w => new Date(w.date)), ...[...days].map(k => new Date(`${k}T12:00`))].reduce((a, b) => (a < b ? a : b), now);
+  const row = (label, key) => {
+    const diff = cur[key] - prev[key];
+    return `<li><span>${label}</span><b>${cur[key]}</b><small class="${diff > 0 ? 'up' : ''}">${diff ? `${diff > 0 ? '+' : '−'}${Math.abs(diff)}` : '='}</small></li>`;
+  };
+  el.innerHTML = `
+    <div class="month-head">
+      <button class="press" data-prev aria-label="Prethodni mjesec" ${at(back) <= first ? 'disabled' : ''}>‹</button>
+      <h3>${d.toLocaleDateString('hr-HR', { month: 'long', year: 'numeric' })}</h3>
+      <button class="press" data-next aria-label="Sljedeći mjesec" ${back ? '' : 'disabled'}>›</button>
+    </div>
+    <ul class="month-list">
+      ${row('Treninzi', 'workouts')}${row('Serije', 'sets')}${row('Novi rekordi', 'records')}${row('Dnevni izazov (dana)', 'dailyDays')}
+      <li><span>Prosječan trening</span><b>${cur.avgSeconds ? formatMinutes(cur.avgSeconds) : '—'}</b><small></small></li>
+    </ul>
+    <p class="muted">Usporedba: ${back ? 'mjesec prije' : `prošli mjesec do ${now.getDate()}. dana`}.</p>`;
+  el.querySelector('[data-prev]').addEventListener('click', () => renderMonth(el, workouts, now, back + 1));
+  el.querySelector('[data-next]').addEventListener('click', () => renderMonth(el, workouts, now, back - 1));
 }
 
 function countUp(el, to) {
@@ -124,6 +159,7 @@ function countUp(el, to) {
 async function renderPhotos(c) {
   const photos = (await db.getAll('photos')).sort((a, b) => b.date.localeCompare(a.date));
   c.innerHTML = `
+    <div data-body-card></div>
     ${needsPhotoReminder(photos) ? `<div class="reminder glass"><span class="dot"></span>${photos.length ? 'Prošlo je više od mjesec dana – vrijeme je za novu progress sliku.' : 'Dodaj prvu progress sliku da možeš pratiti napredak.'}</div>` : ''}
     <div class="row-btns" style="margin-top:0">
       <label class="btn primary press file-btn">Dodaj sliku<input type="file" accept="image/*" hidden></label>
@@ -137,6 +173,7 @@ async function renderPhotos(c) {
         <span>${fmtDate(p.date)}</span>
       </button>`).join('')}</div>`;
 
+  if (!compare) renderBody(c.querySelector('[data-body-card]'));
   c.querySelector('input[type=file]').addEventListener('change', async e => {
     const file = e.target.files[0];
     if (!file) return;

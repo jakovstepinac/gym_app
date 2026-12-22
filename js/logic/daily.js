@@ -6,7 +6,15 @@ export const DAILY = [
   { id: 'plank', name: 'Plank', unit: 's', target: 60, anim: 'plank' },
   { id: 'zgibovi', name: 'Zgibovi', unit: 'reps', target: 8, anim: 'zgibovi' },
 ];
-const IDS = DAILY.map(d => d.id);
+/** Sve što se može odabrati; zadano su prve tri. */
+export const CATALOG = [...DAILY,
+  { id: 'trbusnjaci', name: 'Trbušnjaci', unit: 'reps', target: 20, anim: 'trbusnjaci' },
+  { id: 'cucnjevi', name: 'Čučnjevi', unit: 'reps', target: 25, anim: 'cucnjevi' },
+  { id: 'iskoraci', name: 'Iskoraci', unit: 'reps', target: 20, anim: 'iskoraci-doma' },
+];
+const DEFAULT_IDS = DAILY.map(d => d.id);
+const IDS = CATALOG.map(d => d.id);
+const FIRST = '2000-01-01';
 const KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const pad = n => String(n).padStart(2, '0');
@@ -20,29 +28,65 @@ export function addDays(key, n) {
   return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
 }
 
-/** Dani u kojima je odrađeno sve. */
-export function completeDays(log, ids = IDS) {
-  return new Set(Object.keys(log).filter(k => ids.every(id => log[k].includes(id))).sort());
+/** Dani u kojima je odrađeno sve. ids: popis ili funkcija (dan) => popis koji je tada vrijedio. */
+export function completeDays(log, ids = DEFAULT_IDS) {
+  const on = typeof ids === 'function' ? ids : () => ids;
+  return new Set(Object.keys(log).filter(k => on(k).every(id => log[k].includes(id))).sort());
 }
 
-export function streak(done, today) {
-  const todayDone = done.has(today);
-  let current = 0;
-  for (let k = todayDone ? today : addDays(today, -1); done.has(k); k = addDays(k, -1)) current++;
-  let best = 0, run = 0, prev = null;
-  for (const k of [...done].sort()) {
-    run = prev && addDays(prev, 1) === k ? run + 1 : 1;
-    best = Math.max(best, run);
-    prev = k;
+/** Vježbe koje su vrijedile na taj dan. */
+export const idsOn = (data, key) => data.plan.findLast(p => p.from <= key)?.ids ?? DEFAULT_IDS;
+
+/** Novi izbor vježbi vrijedi od danas; prošli dani ostaju kakvi su bili. */
+export function setPlan(data, today, ids) {
+  const plan = data.plan.filter(p => p.from < today);
+  if (String(plan.at(-1)?.ids) !== String(ids)) plan.push({ from: today, ids });
+  return { ...data, plan };
+}
+
+function mondayOf(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return addDays(key, -((new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7));
+}
+
+/** Unatrag od danas: odrađeni dani, uz (opcionalno) jedan slobodan dan po tjednu pon–ned. */
+function walkBack(done, today, restDay) {
+  const first = [...done].reduce((a, b) => (a < b ? a : b), today);
+  const rested = [];
+  let current = 0, pending = [], usedWeek = null;
+  for (let k = done.has(today) ? today : addDays(today, -1); k >= first; k = addDays(k, -1)) {
+    if (done.has(k)) { current++; rested.push(...pending); pending = []; continue; }
+    const wk = mondayOf(k);
+    if (!restDay || wk === usedWeek) break;
+    usedWeek = wk;
+    pending.push(k);
   }
-  return { current, best, todayDone };
+  return { current, rested };
+}
+
+/** Slobodni dani koji su "sačuvali" trenutačni streak. */
+export const restedDays = (done, today) => new Set(walkBack(done, today, true).rested);
+
+export function streak(done, today, { restDay = false } = {}) {
+  const keys = [...done].sort();
+  let best = 0;
+  if (keys.length) {
+    // klizni prozor: najviše jedan propušten dan po tjednu
+    let run = [], miss = null;
+    for (let k = keys[0]; k <= keys.at(-1); k = addDays(k, 1)) {
+      if (done.has(k)) { run.push(k); best = Math.max(best, run.length); continue; }
+      const wk = mondayOf(k);
+      if (!restDay) run = [];
+      else if (miss?.wk === wk) { const from = miss.k; run = run.filter(x => x > from); }
+      miss = { wk, k };
+    }
+  }
+  return { current: walkBack(done, today, restDay).current, best, todayDone: done.has(today) };
 }
 
 /** Tjedan (pon–ned) u kojem je danas. */
 export function week(done, today) {
-  const [y, m, d] = today.split('-').map(Number);
-  const dow = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; // 0 = ponedjeljak
-  const monday = addDays(today, -dow);
+  const monday = mondayOf(today);
   return ['P', 'U', 'S', 'Č', 'P', 'S', 'N'].map((label, i) => {
     const key = addDays(monday, i);
     return { key, label, done: done.has(key), isToday: key === today, future: key > today };
@@ -72,7 +116,7 @@ export function formatTarget(ex, n) {
 export function normalizeDaily(raw) {
   const obj = raw && typeof raw === 'object' ? raw : {};
   const targets = {};
-  for (const ex of DAILY) {
+  for (const ex of CATALOG) {
     const t = obj.targets?.[ex.id];
     targets[ex.id] = Number.isInteger(t) && parseTarget(ex, String(t)) === t ? t : ex.target;
   }
@@ -82,7 +126,12 @@ export function normalizeDaily(raw) {
     const ok = [...new Set(v.filter(id => IDS.includes(id)))];
     if (ok.length) log[k] = ok;
   }
-  return { targets, log };
+  const plan = (Array.isArray(obj.plan) ? obj.plan : [])
+    .map(p => ({ from: p?.from, ids: Array.isArray(p?.ids) ? IDS.filter(id => p.ids.includes(id)) : [] }))
+    .filter(p => KEY_RE.test(p.from) && p.ids.length)
+    .sort((a, b) => a.from.localeCompare(b.from));
+  if (plan[0]?.from !== FIRST) plan.unshift({ from: FIRST, ids: DEFAULT_IDS });
+  return { targets, log, plan, restDay: obj.restDay !== false };
 }
 
 export function toggleDone(log, key, id) {
@@ -92,3 +141,13 @@ export function toggleDone(log, key, id) {
   if (next.length) out[key] = next; else delete out[key];
   return out;
 }
+
+/** Štoperica: { id, day, total (s), left (ms), startedAt | null = pauza }; startedAt čuva vrijeme i kad je aplikacija zatvorena. */
+export function normalizeTimer(t, today) {
+  const ex = CATALOG.find(e => e.id === t?.id && e.unit === 's');
+  if (!ex || t.day !== today || !(t.total > 0) || !(t.left >= 0) || t.left > t.total * 1000) return null;
+  if (t.startedAt !== null && !Number.isFinite(t.startedAt)) return null;
+  return { id: t.id, day: t.day, total: t.total, left: t.left, startedAt: t.startedAt };
+}
+export const timerLeft = (t, now = Date.now()) =>
+  Math.min(t.left, Math.max(0, t.startedAt ? t.left - (now - t.startedAt) : t.left));

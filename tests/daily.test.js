@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DAILY, dayKey, addDays, completeDays, streak, week, parseTarget, formatTarget, normalizeDaily, toggleDone } from '../js/logic/daily.js';
+import { DAILY, dayKey, addDays, completeDays, streak, week, parseTarget, formatTarget, normalizeDaily, toggleDone, CATALOG, idsOn, setPlan, restedDays, normalizeTimer, timerLeft } from '../js/logic/daily.js';
 
 const ids = DAILY.map(d => d.id);
 const all = Object.fromEntries;
@@ -63,7 +63,7 @@ test('targets', () => {
 
 test('normalizeDaily repairs or rejects stored data', () => {
   const d = normalizeDaily(null);
-  assert.deepEqual(d.targets, all(DAILY.map(x => [x.id, x.target])));
+  assert.deepEqual(d.targets, all(CATALOG.map(x => [x.id, x.target])));
   assert.deepEqual(d.log, {});
   const kept = normalizeDaily({ targets: { sklekovi: 30, plank: 'puno' }, log: { '2026-12-21': ['plank', 'nepoznato'], 'jučer': ['plank'] } });
   assert.equal(kept.targets.sklekovi, 30);
@@ -81,4 +81,42 @@ test('toggleDone ticks and unticks for a day', () => {
   assert.deepEqual(log, { '2026-12-21': ['sklekovi'] });
   log = toggleDone(log, '2026-12-21', 'sklekovi');
   assert.deepEqual(log, {});
+});
+
+test('one rest day a week keeps the streak but is not counted', () => {
+  const R = { restDay: true };
+  const d = (...n) => new Set(n.map(x => '2026-12-' + String(x).padStart(2, '0')));
+  // 14.12. i 21.12. su ponedjeljci
+  assert.deepEqual(streak(d(14, 15, 17, 18, 19, 20, 21), '2026-12-21', R), { current: 7, best: 7, todayDone: true });
+  assert.equal(streak(d(14, 15, 18, 19), '2026-12-19', R).current, 2); // dva slobodna u istom tjednu
+  assert.equal(streak(d(14, 15, 16, 17, 18, 19, 22), '2026-12-22', R).current, 7); // nedjelja i ponedjeljak: dva tjedna
+  assert.equal(streak(d(21), '2026-12-23', R).current, 1); // jučer slobodno, danas još traje
+  assert.equal(streak(d(21), '2026-12-24', R).current, 0);
+  assert.equal(streak(d(14, 15, 17), '2026-12-17').current, 1); // isključeno
+  assert.deepEqual(streak(d(1, 3, 5, 21), '2026-12-21', R), { current: 1, best: 2, todayDone: true });
+  assert.deepEqual([...restedDays(d(14, 15, 17), '2026-12-17')], ['2026-12-16']);
+  assert.deepEqual([...restedDays(d(17), '2026-12-17')], []); // prije početka nema odmora
+});
+
+test('changing the exercises never changes past days', () => {
+  let data = normalizeDaily({ log: { '2026-12-20': ['sklekovi', 'plank', 'zgibovi'], '2026-12-21': ['sklekovi', 'plank'] } });
+  assert.equal(data.restDay, true);
+  data = setPlan(data, '2026-12-22', ['sklekovi', 'cucnjevi']);
+  data.log['2026-12-22'] = ['sklekovi', 'cucnjevi'];
+  assert.deepEqual(idsOn(data, '2026-12-21'), ['sklekovi', 'plank', 'zgibovi']);
+  assert.deepEqual([...completeDays(data.log, k => idsOn(data, k))], ['2026-12-20', '2026-12-22']);
+  data = setPlan(data, '2026-12-22', ['plank']); // isti dan: zamijeni
+  assert.equal(data.plan.length, 2);
+  assert.deepEqual(idsOn(normalizeDaily(JSON.parse(JSON.stringify(data))), '2027-01-01'), ['plank']);
+  assert.deepEqual(idsOn(normalizeDaily({ plan: [{ from: 'x', ids: [] }, { from: '2026-12-01', ids: ['nema'] }] }), '2026-12-22'), ids);
+});
+
+test('plank timer survives closing', () => {
+  const T = 1_800_000_000_000, base = { id: 'plank', day: '2026-12-22', total: 60, left: 60_000 };
+  const run = normalizeTimer({ ...base, startedAt: T }, '2026-12-22');
+  assert.equal(timerLeft(run, T + 20_000), 40_000);
+  assert.equal(timerLeft(run, T + 90_000), 0);
+  assert.equal(timerLeft(normalizeTimer({ ...base, left: 15_000, startedAt: null }, '2026-12-22'), T), 15_000); // pauza
+  assert.equal(normalizeTimer({ ...base, startedAt: T }, '2026-12-23'), null);
+  for (const bad of [null, {}, { ...base, id: 'sklekovi', startedAt: T }, { ...base, left: 99_000, startedAt: T }, { ...base, startedAt: 'x' }]) assert.equal(normalizeTimer(bad, '2026-12-22'), null);
 });

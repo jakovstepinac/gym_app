@@ -8,13 +8,16 @@ import { formatSets } from '../logic/workouts.js';
 import { openWeightSheet, getWeights, countTo, escapeHtml } from './weight-sheet.js';
 import { openExerciseForm } from './exercise-form.js';
 import { openScreen, screenHead, isScreenOpen } from './screen.js';
-import { confirmDialog } from './dialog.js';
+import { confirmDialog, toast } from './dialog.js';
+import { openSheet } from './sheet.js';
+import { metaButton, metaForm, saveMeta } from './meta.js';
 
 const LABELS = { push: 'PUSH', pull: 'PULL', legs: 'LEGS' };
 
 export async function deleteUserExercise(id) {
   await db.deleteByIndex('weights', 'exerciseId', id);
   await db.delete('exercises', id);
+  saveMeta(id, null);
 }
 
 const fmtDate = iso => new Date(iso).toLocaleDateString('hr-HR', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -42,9 +45,11 @@ export async function openExerciseDetail(ex, { onClose } = {}) {
           <button class="weight-pill glass press ${kg == null ? 'empty' : 'has'}">${formatKg(kg)}</button>
           <span style="color:var(--muted);font-size:13px">dodirni za promjenu</span>
         </div>
+        <div data-meta-slot></div>
         <div class="record" hidden></div>
         <div class="chart-wrap"></div>
         <ul class="history"></ul>
+        <button class="link press" data-all hidden>Prikaži sve</button>
       </div>
       ${ex.instructions ? `<div class="section"><h3>Kako se radi</h3><p>${escapeHtml(ex.instructions)}</p></div>` : ''}
       ${ex.mistakes?.length ? `<div class="section"><h3>Česte greške</h3><ul>${ex.mistakes.map(m => `<li>${escapeHtml(m)}</li>`).join('')}</ul></div>` : ''}
@@ -56,7 +61,30 @@ export async function openExerciseDetail(ex, { onClose } = {}) {
   const startT = setTimeout(() => { if (anim) stopAnim = animateStickman(c.querySelector('.stage svg'), anim); }, 380);
   if (anim) drawStickman(c.querySelector('.stage svg'), anim, 0); // odmah nacrtaj prvi položaj
   s.onClose(() => { clearTimeout(startT); stopAnim(); onClose?.(); });
-  renderHistory(c, exerciseHistory(ex.id, weights, workouts));
+  const history = async () => renderHistory(c, exerciseHistory(ex.id, await getWeights(ex.id), workouts), removeWeight);
+  async function removeWeight(id) {
+    if (!await confirmDialog('Obrisati ovu upisanu težinu?', { ok: 'Obriši', danger: true })) return;
+    await db.delete('weights', id);
+    const kgNow = currentKg(await getWeights(ex.id));
+    pill.textContent = formatKg(kgNow);
+    pill.classList.toggle('has', kgNow != null);
+    pill.classList.toggle('empty', kgNow == null);
+    await history();
+    toast('Težina obrisana');
+  }
+  renderHistory(c, exerciseHistory(ex.id, weights, workouts), removeWeight);
+  c.querySelector('[data-all]').addEventListener('click', () => { c.querySelector('.history').classList.add('all'); history(); });
+
+  const slot = c.querySelector('[data-meta-slot]');
+  const paintMeta = () => {
+    slot.innerHTML = metaButton(ex.id);
+    slot.firstElementChild.addEventListener('click', () => {
+      const box = document.createElement('div');
+      metaForm(box, ex, () => { sheet.close(); paintMeta(); });
+      const sheet = openSheet(box);
+    });
+  };
+  paintMeta();
   const best = bestFromWorkouts(workouts, ex.id);
   if (best) {
     const el = c.querySelector('.record');
@@ -74,7 +102,7 @@ export async function openExerciseDetail(ex, { onClose } = {}) {
     pill.classList.toggle('has', next != null);
     pill.classList.toggle('empty', next == null);
     countTo(pill, before, next, formatKg);
-    renderHistory(c, exerciseHistory(ex.id, await getWeights(ex.id), workouts));
+    await history();
   });
 
   c.querySelector('[data-edit]')?.addEventListener('click', async () => {
@@ -87,15 +115,23 @@ export async function openExerciseDetail(ex, { onClose } = {}) {
   });
 }
 
-function renderHistory(c, history) {
+const SHORT = 8;
+function renderHistory(c, history, onRemove) {
   const weights = history.filter(p => p.kg != null);
   const wrap = c.querySelector('.chart-wrap');
   wrap.innerHTML = weights.length >= 2 ? chartSvg(weights) : '';
-  c.querySelector('.history').innerHTML = [...history].reverse().slice(0, 8)
-    .map(w => `<li><span>${fmtDate(w.date)}</span><span>${w.sets ? formatSets(w.sets) : formatKg(w.kg)}</span></li>`).join('');
+  const ul = c.querySelector('.history');
+  const all = ul.classList.contains('all');
+  c.querySelector('[data-all]').hidden = all || history.length <= SHORT;
+  ul.innerHTML = [...history].reverse().slice(0, all ? undefined : SHORT)
+    .map(w => `<li><span>${fmtDate(w.date)}</span><span>${w.sets ? formatSets(w.sets) : formatKg(w.kg)}${canRemove(w) ? ` <button class="x press" data-rmw="${escapeHtml(w.weightId)}" aria-label="Obriši ovu težinu">×</button>` : ''}</span></li>`).join('');
+  ul.querySelectorAll('[data-rmw]').forEach(b => b.addEventListener('click', () => onRemove(b.dataset.rmw)));
 }
 
-function chartSvg(all) {
+// početna težina iz popisa vježbi bi se pri idućem otvaranju ionako vratila
+const canRemove = w => w.weightId && !String(w.weightId).startsWith('seed-');
+
+export function chartSvg(all) {
   const weights = thinPoints(all, 60);
   const W = 300, H = 110, P = 10;
   const ys = weights.map(w => w.kg);

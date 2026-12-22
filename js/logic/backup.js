@@ -1,6 +1,8 @@
 import { MAX_KG } from './weights.js';
 import { MAX_REPS } from './workouts.js';
 import { normalizeDaily } from './daily.js';
+import { normalizeMeta } from './goals.js';
+import { normalizeBody } from './body.js';
 
 export const BACKUP_VERSION = 1;
 const LISTS = ['exercises', 'weights', 'workouts', 'photos'];
@@ -38,6 +40,8 @@ export function parseBackup(text) {
   const data = Object.fromEntries(LISTS.map(k => [k, obj[k]]));
   data.activeWorkout = active;
   data.daily = obj.daily ? normalizeDaily(obj.daily) : null;
+  data.exMeta = obj.exMeta ? normalizeMeta(obj.exMeta) : null;
+  data.bodyWeight = obj.bodyWeight ? normalizeBody(obj.bodyWeight) : null;
   return { ok: true, data };
 }
 

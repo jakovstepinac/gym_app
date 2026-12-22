@@ -36,6 +36,24 @@ export function formatDuration(ms) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 }
 
+const IDLE = 30 * 60e3, MAX_WORKOUT = 12 * 3600e3;
+/** Trajanje u sekundama. Ako je "Završi" zaboravljen, računa se do zadnjeg upisa; besmisleno = null. */
+export function workoutSeconds(active, now = Date.now()) {
+  const end = Number.isFinite(active.lastAt) && now - active.lastAt > IDLE ? active.lastAt : now;
+  const ms = end - Date.parse(active.date);
+  return ms > 0 && ms <= MAX_WORKOUT ? Math.round(ms / 1000) : null;
+}
+
+export function formatMinutes(seconds) {
+  const min = Math.max(1, Math.round(seconds / 60)), h = Math.floor(min / 60), m = min % 60;
+  return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+}
+
+export const sameSets = (a, b) => {
+  const key = list => JSON.stringify(list.map(e => [e.exerciseId, e.sets.map(s => [s.reps, s.kg ?? null])]));
+  return key(a) === key(b);
+};
+
 /** Upisani tekst -> spremljive serije; vježbe bez ijedne ispravne serije otpadaju. */
 export function cleanEntries(entries) {
   return entries

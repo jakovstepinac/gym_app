@@ -70,7 +70,9 @@ test('backup carries the workout in progress', () => {
 test('backup carries the daily challenge', () => {
   const daily = { targets: { sklekovi: 30, plank: 90, zgibovi: 10 }, log: { '2026-12-20': ['sklekovi', 'plank', 'zgibovi'] } };
   const r = parseBackup(buildBackup({ exercises: [], weights: [], workouts: [], photos: [], daily }));
-  assert.deepEqual(r.data.daily, daily);
+  assert.deepEqual(r.data.daily.log, daily.log);
+  assert.equal(r.data.daily.targets.sklekovi, 30);
+  assert.equal(r.data.daily.targets.plank, 90);
   assert.equal(parseBackup(buildBackup({ exercises: [], weights: [], workouts: [], photos: [] })).data.daily, null);
   // oštećen dnevni dio se popravi (nepoznato izbaci), ne ruši vraćanje
   const fixed = parseBackup(buildBackup({ exercises: [], weights: [], workouts: [], photos: [], daily: { targets: { sklekovi: -1 }, log: { x: ['a'] } } }));
@@ -89,4 +91,13 @@ test('backup reminder: monthly, first one after a week of data, can be postponed
   assert.equal(needsBackup({ last: ago(31), firstData: ago(200), snooze: ago(2) }, now), false);
   assert.equal(needsBackup({ last: ago(31), firstData: ago(200), snooze: ago(8) }, now), true);
   assert.equal(needsBackup({ last: 'smeće', firstData: ago(8), snooze: 'x' }, now), true);
+});
+
+test('backup carries notes, goals and body weight; old backups without them still work', () => {
+  const base = { exercises: [], weights: [], workouts: [], photos: [] };
+  const exMeta = { a: { note: 'sjedalo 4', goal: { sets: 3, reps: 10 } } }, bodyWeight = [{ date: '2026-12-22', kg: 81.5 }];
+  const r = parseBackup(buildBackup({ ...base, exMeta, bodyWeight }));
+  assert.deepEqual([r.data.exMeta, r.data.bodyWeight], [exMeta, bodyWeight]);
+  const old = parseBackup(buildBackup(base));
+  assert.deepEqual([old.ok, old.data.exMeta, old.data.bodyWeight], [true, null, null]);
 });

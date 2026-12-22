@@ -19,6 +19,21 @@ export function newRecords(entries, earlier) {
     .filter(r => beats(r.set, bestFromWorkouts(earlier, r.exerciseId)));
 }
 
+/** Broj rekorda u svakom treningu: Map(id treninga -> broj). */
+export function recordsByWorkout(workouts) {
+  const best = new Map(), out = new Map();
+  for (const w of [...workouts].sort((a, b) => a.date.localeCompare(b.date))) {
+    let n = 0;
+    for (const e of w.entries) {
+      const top = bestSet(e.sets), old = best.get(e.exerciseId);
+      if (beats(top, old)) n++;
+      if (top && (!old || beats(top, old))) best.set(e.exerciseId, top);
+    }
+    out.set(w.id, n);
+  }
+  return out;
+}
+
 const day = iso => new Date(iso).toDateString();
 
 /**
@@ -32,7 +47,7 @@ export function exerciseHistory(exerciseId, weights, workouts) {
   const trained = new Set(done.filter(p => p.kg != null).map(p => day(p.date)));
   const typed = weights
     .filter(w => w.exerciseId === exerciseId && !trained.has(day(w.date)))
-    .map(w => ({ exerciseId, date: w.date, kg: w.kg }));
+    .map(w => ({ exerciseId, date: w.date, kg: w.kg, weightId: w.id }));
   return [...typed, ...done].sort((a, b) => a.date.localeCompare(b.date));
 }
 

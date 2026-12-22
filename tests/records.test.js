@@ -41,3 +41,7 @@ test('weight progress uses workouts even when the typed weight never changes', (
   const g = weightGains([{ id: 'a', name: 'A' }], trainedWeights(weights, workouts));
   assert.deepEqual(g.map(x => [x.from, x.to]), [[60, 70]]);
 });
+
+test('typed history points keep their id so a wrong one can be deleted', () => {
+  assert.equal(exerciseHistory('a', [{ id: 'w1', exerciseId: 'a', kg: 5, date: new Date().toISOString() }], [])[0].weightId, 'w1');
+});

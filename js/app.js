@@ -5,6 +5,7 @@ import * as settingsView from './views/settings.js';
 import { closeAllSheets } from './views/sheet.js';
 import { openScreen, closeAllScreens, isScreenOpen, screenHead } from './views/screen.js';
 import { toast } from './views/dialog.js';
+import { resumeTimer } from './views/daily.js';
 import { backStack } from './back.js';
 import { haptic, reducedMotion } from './motion.js';
 
@@ -177,6 +178,7 @@ exercisesView.seedStartingWeights().catch(() => {}).finally(async () => {
   // ostali tabovi odmah iza, da swipe uvijek pokaže gotov sadržaj
   await renderPane('workout');
   await renderPane('progress');
+  resumeTimer(); // štoperica koja je tekla prije zatvaranja
 });
 
 // Traži trajnu pohranu da preglednik ne obriše podatke kad ponestane mjesta.

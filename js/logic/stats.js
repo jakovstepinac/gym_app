@@ -1,4 +1,7 @@
 // Statistika treninga i težina (čiste funkcije, sve po lokalnom vremenu).
+import { recordsByWorkout } from './records.js';
+import { plural } from './workouts.js';
+
 export function weekStart(date) {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
@@ -72,3 +75,34 @@ export function thinPoints(list, max = 60) {
   const step = (list.length - 1) / (max - 1);
   return Array.from({ length: max }, (_, i) => list[Math.round(i * step)]);
 }
+
+/** Pregled jednog mjeseca (month 0–11); toDay = samo do tog dana u mjesecu, za poštenu usporedbu. */
+export function monthSummary(workouts, dailyDays, year, month, toDay = 31) {
+  const inMonth = d => d.getFullYear() === year && d.getMonth() === month && d.getDate() <= toDay;
+  const list = workouts.filter(w => inMonth(new Date(w.date)));
+  const records = recordsByWorkout(workouts);
+  const times = list.map(w => w.duration).filter(n => Number.isFinite(n) && n > 0);
+  const sum = a => a.reduce((x, y) => x + y, 0);
+  return {
+    workouts: list.length,
+    sets: sum(list.flatMap(w => w.entries.map(e => e.sets.length))),
+    records: sum(list.map(w => records.get(w.id))),
+    avgSeconds: times.length ? Math.round(sum(times) / times.length) : null,
+    dailyDays: [...dailyDays].filter(k => { const [y, m, d] = k.split('-').map(Number); return inMonth(new Date(y, m - 1, d)); }).length,
+  };
+}
+
+/** Prije koliko dana je rađena koja skupina (null = nikad). categoryOf(exerciseId) -> kategorija. */
+export function lastTrained(workouts, categoryOf, now = new Date()) {
+  const midnight = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const out = { push: null, pull: null, legs: null };
+  for (const w of workouts) {
+    const days = Math.max(0, Math.round((midnight(now) - midnight(new Date(w.date))) / 864e5));
+    for (const cat of new Set(w.entries.map(e => categoryOf(e.exerciseId) ?? w.day))) {
+      if (cat in out && (out[cat] == null || days < out[cat])) out[cat] = days;
+    }
+  }
+  return out;
+}
+
+export const agoText = n => (n == null ? 'još nije' : n === 0 ? 'danas' : n === 1 ? 'jučer' : `prije ${n} ${plural(n, 'dan', 'dana', 'dana')}`);

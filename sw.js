@@ -1,6 +1,6 @@
 ﻿// Povećaj CACHE_VERSION pri svakom ažuriranju aplikacije.
 // SW kešira samo datoteke aplikacije; podaci (IndexedDB) se nikad ne diraju.
-const CACHE_VERSION = 'gym-v11';
+const CACHE_VERSION = 'gym-v12';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/theme.css', 'css/components.css',
@@ -8,8 +8,8 @@ const FILES = [
   'js/app.js', 'js/db.js', 'js/back.js', 'js/motion.js',
   'js/data/builtin-exercises.js',
   'js/anim/poses.js', 'js/anim/solve.js', 'js/anim/stickman.js',
-  'js/logic/exercises.js', 'js/logic/weights.js', 'js/logic/workouts.js', 'js/logic/progress.js', 'js/logic/backup.js', 'js/logic/stats.js', 'js/logic/daily.js', 'js/logic/rest.js', 'js/logic/records.js',
-  'js/views/exercises.js', 'js/views/exercise-detail.js', 'js/views/exercise-form.js', 'js/views/sheet.js', 'js/views/screen.js', 'js/views/dialog.js', 'js/views/daily.js', 'js/views/rest.js',
+  'js/logic/exercises.js', 'js/logic/weights.js', 'js/logic/workouts.js', 'js/logic/progress.js', 'js/logic/backup.js', 'js/logic/stats.js', 'js/logic/daily.js', 'js/logic/rest.js', 'js/logic/records.js', 'js/logic/goals.js', 'js/logic/body.js',
+  'js/views/exercises.js', 'js/views/exercise-detail.js', 'js/views/exercise-form.js', 'js/views/sheet.js', 'js/views/screen.js', 'js/views/dialog.js', 'js/views/daily.js', 'js/views/rest.js', 'js/views/meta.js', 'js/views/body.js', 'js/views/workout-detail.js',
   'js/views/weight-sheet.js', 'js/views/workout.js', 'js/views/progress.js', 'js/views/settings.js',
 ];
 

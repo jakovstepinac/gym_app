@@ -298,6 +298,31 @@ export const POSES = {
       { hip: [43.1, 85.4], t: -12.4, lh: [82, 93], rh: [83, 93], lf: [8, 93], rf: [9, 93] },
     ],
   },
+  // trbušnjak na podu: stopala miruju, gornji dio tijela se podiže
+  trbusnjaci: {
+    bend: { ...SIDE, la: -1, ra: -1 },
+    machine: [],
+    frames: [
+      { hip: [50, 91], t: 180, lh: [50, 84], rh: [51, 84], lf: [74, 93], rf: [75, 93] },
+      { hip: [50, 91], t: 226, lh: [57, 77], rh: [58, 77], lf: [74, 93], rf: [75, 93] },
+    ],
+  },
+  cucnjevi: {
+    bend: SIDE,
+    machine: [],
+    frames: [
+      { hip: [50, 58], t: -90, lh: [62, 54], rh: [63, 54], lf: [48, 93], rf: [51, 93] },
+      { hip: [36, 77], t: -62, lh: [74, 53], rh: [75, 53], lf: [48, 93], rf: [51, 93] },
+    ],
+  },
+  'iskoraci-doma': {
+    bend: SIDE,
+    machine: [],
+    frames: [
+      { hip: [50, 62], t: -90, lh: [56, 60], rh: [57, 60], lf: [34, 93], rf: [62, 93] },
+      { hip: [49, 74], t: -90, lh: [55, 72], rh: [56, 72], lf: [34, 93], rf: [62, 93] },
+    ],
+  },
   // zgib sprijeda: široki hvat, brada iznad šipke
   zgibovi: {
     bend: { la: -1, ra: 1, ll: 1, rl: -1 },
