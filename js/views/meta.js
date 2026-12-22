@@ -22,10 +22,10 @@ export function metaForm(box, ex, onDone) {
   const { note, goal } = metaOf(ex.id);
   box.innerHTML = `
     <h3>${escapeHtml(ex.name)}</h3>
-    <label class="target-row"><span>Cilj<small>serije × ponavljanja; kad ga ispuniš, dobiješ prijedlog +2,5 kg</small></span></label>
+    <label class="target-row"><span>Cilj<small>serije × ${ex.unit === 's' ? 'sekunde' : 'ponavljanja'}; kad ga ispuniš, dobiješ prijedlog +2,5 kg</small></span></label>
     <div class="goal-row">
       <input class="field glass" data-sets inputmode="numeric" aria-label="Cilj: broj serija" placeholder="3" value="${goal?.sets ?? ''}"><b>×</b>
-      <input class="field glass" data-reps inputmode="numeric" aria-label="Cilj: broj ponavljanja" placeholder="10" value="${goal?.reps ?? ''}">
+      <input class="field glass" data-reps inputmode="numeric" aria-label="Cilj: ${ex.unit === 's' ? 'sekunde' : 'broj ponavljanja'}" placeholder="10" value="${goal?.reps ?? ''}">
     </div>
     <textarea class="field glass" data-note maxlength="200" aria-label="Bilješka" placeholder="Bilješka, npr. sjedalo na 4, uski hvat">${escapeHtml(note)}</textarea>
     <div class="row-btns" style="margin-top:4px"><button class="btn ghost glass press" data-cancel>Odustani</button><button class="btn primary press" data-save>Spremi</button></div>`;

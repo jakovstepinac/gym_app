@@ -1,12 +1,12 @@
 import { db } from '../db.js';
 import { CATEGORIES, validateNewExercise } from '../logic/exercises.js';
-import { openSheet } from './sheet.js';
+import { openSheet, single } from './sheet.js';
 import { escapeHtml } from './weight-sheet.js';
 
 const LABELS = { push: 'PUSH', pull: 'PULL', legs: 'LEGS' };
 
 /** Nova vježba (existing undefined) ili uređivanje korisnikove. Vraća true ako je spremljeno. */
-export async function openExerciseForm(existing, defaultCategory = 'push') {
+export const openExerciseForm = single(async (existing, defaultCategory = 'push') => {
   const { getExercises } = await import('./exercises.js');
   const all = await getExercises();
   let category = existing?.category ?? defaultCategory;
@@ -33,7 +33,7 @@ export async function openExerciseForm(existing, defaultCategory = 'push') {
       box.querySelectorAll('[data-cat]').forEach(x => x.classList.toggle('active', x === b));
     }));
 
-    box.querySelector('[data-save]').addEventListener('click', async () => {
+    box.querySelector('[data-save]').addEventListener('click', single(async () => {
       const input = { name: nameEl.value.trim().replace(/\s+/g, ' '), category };
       const problem = validateNewExercise(input, all, existing?.id);
       if (problem) { err.textContent = problem; nameEl.classList.add('invalid'); return; }
@@ -46,10 +46,10 @@ export async function openExerciseForm(existing, defaultCategory = 'push') {
       });
       saved = true;
       sheet.close();
-    });
+    }));
     nameEl.addEventListener('input', () => { nameEl.classList.remove('invalid'); err.textContent = ''; });
 
     const sheet = openSheet(box, { onClose: () => resolve(saved) });
     if (!existing) setTimeout(() => nameEl.focus(), 350);
   });
-}
+});

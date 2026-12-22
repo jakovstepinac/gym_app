@@ -102,9 +102,12 @@ export async function render(c) {
   await fillCategory();
 }
 
+let fills = 0;
 async function fillCategory(animate = false) {
+  const mine = ++fills;
   const groups = groupExercises(await getExercises(), category);
   const kgs = await kgMap(groups);
+  if (mine !== fills) return; // u međuvremenu je odabrana druga skupina
   const el = container.querySelector('.groups');
   if (animate) replayCascade(el);
   const n = groupedGrid(el, groups, (ex, i) => {

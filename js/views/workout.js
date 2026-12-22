@@ -13,7 +13,7 @@ import { dailyAsExercises, dailyCategory, dayKey } from '../logic/daily.js';
 import { CATEGORIES } from '../logic/exercises.js';
 import { refreshGrid, getExercises, exerciseCard, segmented, groupedGrid, replayCascade, LABELS } from './exercises.js';
 import { loadWorking, escapeHtml } from './weight-sheet.js';
-import { openSheet } from './sheet.js';
+import { openSheet, single } from './sheet.js';
 import { confirmDialog, toast } from './dialog.js';
 import { renderDaily, loadDaily, setGymDays } from './daily.js';
 import { beginRest, resumeRest, stopRest } from './rest.js';
@@ -27,7 +27,13 @@ let category = validCat(localStorage.getItem('workoutCategory')) ?? validCat(loc
 let timer = null;
 
 const fmtDate = iso => new Date(iso).toLocaleDateString('hr-HR', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' });
-const saveActive = w => localStorage.setItem(KEY, JSON.stringify(w));
+// Trening u tijeku je jedan objekt u memoriji: ponovno crtanje taba ne smije napraviti kopiju koja bi pregazila upis.
+let memo = { raw: null, active: null };
+function saveActive(active) {
+  const raw = JSON.stringify(active);
+  localStorage.setItem(KEY, raw);
+  memo = { raw, active };
+}
 const doneSets = e => countDone(e.sets);
 const hasReps = e => e.sets.some(s => parseInt(s.reps, 10) > 0); // i serije koje još nemaju ✓
 const recordText = s => (s.kg ? `${formatKg(s.kg)} × ${s.reps}${s.unit ? ' s' : ''}` : s.unit ? `${s.reps} s` : `${s.reps} ${plural(s.reps, 'ponavljanje', 'ponavljanja', 'ponavljanja')}`);
@@ -35,14 +41,17 @@ const serija = n => plural(n, 'serija', 'serije', 'serija');
 const vjezbi = n => `${n} ${plural(n, 'vježba', 'vježbe', 'vježbi')}`;
 
 function loadActive() {
+  const raw = localStorage.getItem(KEY);
+  if (raw && raw === memo.raw) return memo.active;
   let a;
-  try { a = JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { a = null; }
+  try { a = JSON.parse(raw ?? 'null'); } catch { a = null; }
   if (!a || typeof a !== 'object' || !a.id) { localStorage.removeItem(KEY); return null; }
   if (Number.isNaN(Date.parse(a.date))) a.date = new Date().toISOString();
   if (!Array.isArray(a.entries)) a.entries = [];
   // stariji format (dan + sve vježbe unaprijed): zadrži samo vježbe sa serijama
   a.entries = a.entries.filter(e => e && e.exerciseId && Array.isArray(e.sets) && hasReps(e)).map(e => ({ ...e, category: e.category ?? a.day }));
   delete a.day; delete a.open;
+  memo = { raw, active: a };
   return a;
 }
 
@@ -61,7 +70,7 @@ export async function render(c) {
   const longest = Math.max(...Object.values(since).map(n => n ?? Infinity));
   c.innerHTML = `
     ${remind ? `<section class="backup-card glass">
-      <div><strong>Vrijeme je za backup</strong><p>${lastBackup() ? 'Zadnji si napravio prije više od mjesec dana.' : 'Još nema zabilježenog backupa.'} Podaci postoje samo na ovom mobitelu.</p></div>
+      <div><strong>Vrijeme je za backup</strong><p>${lastBackup() ? 'Zadnji je stariji od mjesec dana.' : 'Još nema zabilježenog backupa.'} Podaci postoje samo na ovom mobitelu.</p></div>
       <div class="row-btns"><button class="btn ghost glass press" data-later>Kasnije</button><button class="btn primary press" data-backup-now>Napravi backup</button></div>
     </section>` : ''}
     <button class="start-btn press" data-start>
@@ -118,6 +127,7 @@ async function renderActive(c, active) {
     <div data-seg></div>
     <div class="groups"></div>`;
   updateSummary(c, active);
+  clearInterval(timer);
   timer = setInterval(() => {
     const t = c.querySelector('[data-time]');
     if (!t) { clearInterval(timer); return; }
@@ -147,6 +157,13 @@ function updateSummary(c, active) {
     : 'Dodirni vježbu koju radiš i upiši serije.';
 }
 
+/** Tab je iscrtan ispod otvorene ploče: osvježi kartice kad upis stane. */
+let soon = null;
+function fillGridSoon(c, active) {
+  clearTimeout(soon);
+  soon = setTimeout(() => { if (loadActive() === active && c.querySelector('.live')) { updateSummary(c, active); fillGrid(c, active); } }, 300);
+}
+
 async function fillGrid(c, active, animate = false) {
   const [all, workouts] = await Promise.all([getExercises(), db.getAll('workouts')]);
   const el = c.querySelector('.groups');
@@ -165,7 +182,10 @@ async function fillGrid(c, active, animate = false) {
       pill.textContent = planned ? `${n} od ${n + planned}` : n ? `${n} ${serija(n)}` : '+ Serija';
     };
     paint();
-    const open = e => { e.stopPropagation(); openSets(ex, active, workouts, () => { paint(); updateSummary(c, active); }); };
+    const open = e => { e.stopPropagation(); openSets(ex, active, workouts, () => {
+      paint(); updateSummary(c, active);
+      if (!card.isConnected) fillGridSoon(c, active);
+    }); };
     card.addEventListener('click', open);
     pill.addEventListener('click', open);
     return card;
@@ -173,7 +193,7 @@ async function fillGrid(c, active, animate = false) {
 }
 
 /** Ploča za upis serija jedne vježbe. */
-async function openSets(ex, active, workouts, onChange) {
+const openSets = single(async (ex, active, workouts, onChange) => {
   let entry = active.entries.find(e => e.exerciseId === ex.id);
   const unit = ex.unit === 's' ? { unit: 's' } : {};
   const work = await loadWorking(ex.id, workouts);
@@ -272,7 +292,7 @@ async function openSets(ex, active, workouts, onChange) {
     }));
     box.querySelector('[data-add]').addEventListener('click', () => {
       const prev = entry.sets.at(-1);
-      entry.sets.push({ reps: prev?.reps ?? '', kg: prev ? prev.kg : kgText(work.start), ...unit, ...(prev?.planned && { planned: true }) });
+      entry.sets.push({ reps: prev?.reps ?? '', kg: prev ? prev.kg : kgText(work.start), ...unit, ...((prev?.planned || prev?.done) && { planned: true }) });
       haptic();
       saveActive(active); onChange(); draw(true);
     });
@@ -281,7 +301,8 @@ async function openSets(ex, active, workouts, onChange) {
   };
   draw();
   const sheet = openSheet(box, {
-    onClose: () => {
+    // odmah, ne nakon animacije: brzo ponovno otvaranje iste vježbe inače bi radilo na odbačenom unosu
+    onClosing: () => {
       // vježba bez ijedne upisane serije ne ostaje u treningu
       entry.sets = entry.sets.filter(s => s.reps !== '' || s.kg !== '');
       if (!hasReps(entry)) active.entries.splice(active.entries.indexOf(entry), 1);
@@ -289,14 +310,14 @@ async function openSets(ex, active, workouts, onChange) {
       onChange();
     },
   });
-}
+});
 
 async function finish(c, active) {
   const bad = invalidSets(active.entries);
   if (bad) { toast(bad === 1 ? 'Jedna serija nije ispravno upisana (crveno)' : `Neispravno upisanih serija: ${bad} (crveno)`); return; }
   const entries = cleanEntries(active.entries);
   const planned = countPlanned(active.entries);
-  if (!entries.length) { toast(planned ? 'Označi ✓ na serijama koje si odradio' : 'Upiši barem jednu seriju'); return; }
+  if (!entries.length) { toast(planned ? 'Označi ✓ na odrađenim serijama' : 'Upiši barem jednu seriju'); return; }
   const day = workoutDay(active.entries.filter(e => entries.some(x => x.exerciseId === e.exerciseId)));
   const missing = dailyAsExercises(loadDaily(), dayKey()).filter(e => e.category === day && !entries.some(x => x.exerciseId === e.id)).map(e => e.name);
   const daily = missing.length ? ` Iz dnevnog izazova još nije upisano: ${missing.join(', ')}.` : '';

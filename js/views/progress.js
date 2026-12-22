@@ -6,7 +6,7 @@ import { slideSwap, reducedMotion } from '../motion.js';
 import { monthCount, weekStreak, weeklyCounts, splitCounts, setsInMonth, weightGains, monthSummary } from '../logic/stats.js';
 import { trainedWeights } from '../logic/records.js';
 import { completeDays, idsOn } from '../logic/daily.js';
-import { formatMinutes } from '../logic/workouts.js';
+import { formatMinutes, plural } from '../logic/workouts.js';
 import { loadDaily } from './daily.js';
 import { renderBody } from './body.js';
 import { getExercises } from './exercises.js';
@@ -31,7 +31,7 @@ export async function resizeImage(file) {
 }
 
 const MODE_KEY = 'progressMode';
-let mode = localStorage.getItem(MODE_KEY) ?? 'stats';
+let mode = localStorage.getItem(MODE_KEY) === 'photos' ? 'photos' : 'stats';
 
 export async function render(c) {
   container = c;
@@ -67,13 +67,13 @@ async function renderStats(c) {
   const splitTotal = split.push + split.pull + split.legs;
   const gains = weightGains(exercises, trainedWeights(weights, workouts)).slice(0, 6);
   const maxWeek = Math.max(3, ...weeks.map(w => w.count));
-  const streak = weekStreak(workouts, now);
+  const streak = weekStreak(workouts, now), month = monthCount(workouts, now), sets = setsInMonth(workouts, now);
 
   const tiles = [
-    [monthCount(workouts, now), 'treninga ovaj mjesec'],
-    [streak, streak === 1 ? 'tjedan zaredom' : 'tjedana zaredom'],
-    [setsInMonth(workouts, now), 'serija ovaj mjesec'],
-    [workouts.length, 'treninga ukupno'],
+    [month, `${plural(month, 'trening', 'treninga', 'treninga')} ovaj mjesec`],
+    [streak, `${plural(streak, 'tjedan', 'tjedna', 'tjedana')} zaredom`],
+    [sets, `${plural(sets, 'serija', 'serije', 'serija')} ovaj mjesec`],
+    [workouts.length, `${plural(workouts.length, 'trening', 'treninga', 'treninga')} ukupno`],
   ];
   const barW = 100 / weeks.length;
   c.innerHTML = `
@@ -108,7 +108,7 @@ async function renderStats(c) {
         <li><span class="g-name">${escapeHtml(g.name)}</span>
           <span class="g-kg">${fmtKg(g.from)} → ${fmtKg(g.to)}</span>
           <span class="g-pct ${g.diff < 0 ? 'down' : ''}">${g.pct == null ? 'novo' : `${g.diff > 0 ? '+' : ''}${String(g.pct).replace('.', ',')}%`}</span></li>`).join('')}</ul>`
-      : '<p class="muted">Kad na treningu digneš više nego prije, ovdje vidiš koliko si napredovao.</p>'}
+      : '<p class="muted">Kad na treningu digneš više nego prije, ovdje vidiš svoj napredak.</p>'}
     </section>`;
 
   renderMonth(c.querySelector('[data-month]'), workouts, now);
@@ -180,7 +180,7 @@ async function renderPhotos(c) {
     let blob;
     try { blob = await resizeImage(file); if (!blob) throw new Error(); } catch { toast('Ova slika se ne može učitati'); return; }
     await db.put('photos', { id: crypto.randomUUID(), date: new Date().toISOString(), blob });
-    renderPhotos(c);
+    render(container); // tab je u međuvremenu mogao prijeći na statistiku
   });
   c.querySelector('[data-compare]')?.addEventListener('click', () => { compare = compare ? null : []; renderPhotos(c); });
   c.querySelectorAll('.photo').forEach((b, i) => b.addEventListener('click', () => {

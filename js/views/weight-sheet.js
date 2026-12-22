@@ -2,7 +2,7 @@ import { db } from '../db.js';
 import { parseKg, formatKg, kgText } from '../logic/weights.js';
 import { workingWeights } from '../logic/working.js';
 import { metaOf, saveMeta } from './meta.js';
-import { openSheet } from './sheet.js';
+import { openSheet, single } from './sheet.js';
 
 export async function getWeights(exerciseId) {
   return db.getAllByIndex('weights', 'exerciseId', exerciseId);
@@ -30,7 +30,7 @@ export function paintPair(pill, w) {
 }
 
 /** Uređivanje obje težine. Vraća true ako je nešto spremljeno. */
-export async function openWeightSheet(exercise) {
+export const openWeightSheet = single(async exercise => {
   const before = await loadWorking(exercise.id);
   return new Promise(resolve => {
     let saved = false;
@@ -51,22 +51,23 @@ export async function openWeightSheet(exercise) {
       input[k].addEventListener('input', clear);
       input[k].addEventListener('focus', () => input[k].select());
     }
-    const save = async () => {
+    const save = single(async () => {
       const read = k => (input[k].value.trim() === '' && before[k] == null ? null : parseKg(input[k].value) ?? undefined);
       const start = read('start'), max = read('max');
       const fail = (k, text) => { input[k].classList.add('invalid'); err.textContent = text; };
       if (start === undefined) return fail('start', 'Neispravna početna težina');
       if (max === undefined || (max === null && start !== null)) return fail('max', 'Upiši ispravan max');
-      if (start !== null && start > max) return fail('start', 'Početna ne može biti veća od max');
+      const guess = before.estimated && start === before.start; // nedirnuta procjena prati novi max
+      if (!guess && start !== null && start > max) return fail('start', 'Početna ne može biti veća od max');
       if (max !== null && max !== before.max) { await saveWeight(exercise.id, max); saved = true; }
       if (start !== null && start !== before.start) { saveMeta(exercise.id, { ...metaOf(exercise.id), start: { kg: start, date: new Date().toISOString() } }); saved = true; }
       sheet.close();
-    };
+    });
     box.querySelector('[data-save]').addEventListener('click', save);
     box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) save(); });
     const sheet = openSheet(box, { onClose: () => resolve(saved) });
   });
-}
+});
 
 export function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -5,6 +5,7 @@ import { confirmDialog, toast } from './dialog.js';
 import { DAILY_KEY, loadDaily } from './daily.js';
 import { META_KEY, loadMeta } from './meta.js';
 import { BODY_KEY, loadBody } from './body.js';
+import { dayKey } from '../logic/daily.js';
 import { REST_OPTIONS } from '../logic/rest.js';
 import { restSecs, setRestSecs } from './rest.js';
 import { loadPosture, savePosture } from './posture-store.js';
@@ -13,7 +14,7 @@ import { screenOffPing, setScreenOffPing, ping, schedulePing } from '../sound.js
 
 const ACTIVE = 'activeWorkout';
 const readActive = () => { try { return JSON.parse(localStorage.getItem(ACTIVE) ?? 'null'); } catch { return null; } };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayKey(); // lokalni dan, ne UTC
 
 const LAST = 'lastBackup', SNOOZE = 'backupSnooze';
 export const lastBackup = () => localStorage.getItem(LAST);

@@ -198,6 +198,13 @@ function showUpdate(worker) {
 const isDev = ['127.0.0.1', 'localhost'].includes(location.hostname) && !new URLSearchParams(location.search).has('sw');
 if ('serviceWorker' in navigator && !isDev) {
   navigator.serviceWorker.register('sw.js').then(reg => {
+    // aplikacija zna danima stajati otvorena u pozadini: provjeri novu verziju kad se vrati na ekran
+    let checked = Date.now();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || Date.now() - checked < 3600e3) return;
+      checked = Date.now();
+      reg.update().catch(() => {});
+    });
     if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;
@@ -205,7 +212,7 @@ if ('serviceWorker' in navigator && !isDev) {
         if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w);
       });
     });
-  });
+  }).catch(() => {}); // bez toga aplikacija i dalje radi
   let reloaded = false;
   const hadController = !!navigator.serviceWorker.controller; // prvo otvaranje: nema čega osvježiti
   navigator.serviceWorker.addEventListener('controllerchange', () => {

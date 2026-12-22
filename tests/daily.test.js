@@ -137,8 +137,14 @@ test('chosen daily exercises become workout exercises of their category', () => 
 test('timed sets keep their unit and allow more than 200 seconds', () => {
   const s = { reps: '240', kg: '', unit: 's' };
   assert.equal(setProblem(s), null);
-  assert.equal(setProblem({ reps: '240', kg: '' }), 'reps');
+  assert.equal(setProblem({ reps: '1000', kg: '' }), 'reps');
   const [e] = cleanEntries([{ exerciseId: 'daily-plank', name: 'Plank', sets: [s] }]);
   assert.deepEqual(e.sets, [{ reps: 240, kg: null, unit: 's' }]);
   assert.equal(formatSets(e.sets), '1×240 s');
+});
+
+test('every goal the challenge accepts can be logged in a workout', () => {
+  for (const ex of CATALOG) for (const t of ['1', '5', '201', '999', '3600']) {
+    if (parseTarget(ex, t) != null) assert.equal(setProblem({ reps: t, kg: '', unit: ex.unit }), null, `${ex.id} ${t}`);
+  }
 });

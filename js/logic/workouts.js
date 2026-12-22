@@ -67,10 +67,10 @@ export function cleanEntries(entries) {
     .filter(e => e.sets.length);
 }
 
-export const MAX_REPS = 200, MAX_SECONDS = 3600;
+export const MAX_REPS = 999, MAX_SECONDS = 3600;
 export const maxReps = unit => (unit === 's' ? MAX_SECONDS : MAX_REPS);
 
-/** Ponavljanja: samo cijeli broj 1–200 ("8-10" i "8.7" nisu ispravni); unit 's' = sekunde. */
+/** Ponavljanja: samo cijeli broj 1–999 ("8-10" i "8.7" nisu ispravni); unit 's' = sekunde. */
 export function parseReps(text, unit) {
   const s = String(text ?? '').trim();
   if (!/^\d+$/.test(s)) return null;

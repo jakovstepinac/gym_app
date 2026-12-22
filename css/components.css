@@ -43,7 +43,7 @@ body.screen-open #pager { transform: translateX(-22%); }
 .add-grid { margin-top: 14px; }
 
 /* --- mreža kartica --- */
-.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 @media (min-width: 640px) { .grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } .pane > *, .screen > * { max-width: 960px; margin-inline: auto; } }
 .card { position: relative; aspect-ratio: 1 / 1.08; border-radius: var(--radius); display: flex; flex-direction: column; align-items: center; padding: 14px 12px 12px; text-align: center; animation: card-in .5s var(--ease) both; animation-delay: calc(var(--i) * 45ms); }
 @keyframes card-in { from { opacity: 0; transform: translateY(18px) scale(.96); } }
@@ -376,7 +376,7 @@ body:has(.sheet:not(.closing)):has(.rest-bar) .toast { bottom: auto; top: calc(v
 .set-grid.edit-grid { grid-template-columns: 22px 1fr 1fr 30px; margin-bottom: 4px; }
 .link { padding: 8px 4px; color: var(--red); font-weight: 700; font-size: 14px; }
 .link[hidden] { display: none; }
-.history .x { width: 28px; height: 24px; vertical-align: middle; }
+.history .x { width: 40px; height: 36px; margin: -8px -8px -8px 0; vertical-align: middle; }
 /* --- što dugo nije rađeno --- */
 .since { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
 .since div { border-radius: 16px; padding: 10px 6px; text-align: center; display: grid; gap: 2px; }
@@ -441,3 +441,23 @@ body:has(.rest-bar) .screen { padding-bottom: calc(var(--safe-b) + 190px); }
 .home-link svg { width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .posture-note { margin: 0 4px 6px; color: var(--muted); font-size: 14px; }
 .section[hidden] { display: none; }
+
+/* uz otvorenu tipkovnicu: samo ime, serije i gumbi, da "Gotovo" ostane vidljiv */
+@media (max-height: 520px) {
+  .sets-sheet :is(.pair-info, .last, .meta-line, .fill-btns) { display: none; }
+}
+
+/* duga bilješka i duga imena ne smiju istisnuti gumbe ni širiti ekran */
+.sets-sheet .meta-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-bottom: 0; border-bottom: 10px solid transparent; }
+.weight-row { gap: 12px; }
+.weight-row .weight-pill { flex: none; }
+.sets-sheet .last { max-height: 5.4em; overflow: hidden; }
+.screen-head > div { min-width: 0; }
+.sheet .history li > span:first-child { white-space: normal; }
+/* trocifrene kilaže s decimalama stanu u karticu i na uskom ekranu */
+.card .weight-pill.pair { max-width: 100%; }
+@media (max-width: 400px) {
+  .card .weight-pill.pair { gap: 7px; padding-inline: 10px; font-size: 13px; }
+  .card .weight-pill.pair span + span { padding-left: 7px; }
+}
+:is(.screen-head h2, .sheet h3, .card .name, .edit-list h4, .dialog p, .toast, .history li > span:first-child, .g-name) { overflow-wrap: anywhere; }

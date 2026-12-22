@@ -2,6 +2,7 @@
 import { db } from '../db.js';
 import { cleanEntries, setProblem, sameSets, formatSets, formatMinutes, workoutDay } from '../logic/workouts.js';
 import { CATEGORIES } from '../logic/exercises.js';
+import { dailyCategory } from '../logic/daily.js';
 import { getExercises, LABELS } from './exercises.js';
 import { escapeHtml } from './weight-sheet.js';
 import { openSheet } from './sheet.js';
@@ -74,7 +75,7 @@ export function openWorkout(w, title, onChange) {
       let { day } = w;
       if (next.length !== w.entries.length) { // maknuta vježba može promijeniti dan (push/pull/legs)
         const cats = new Map((await getExercises()).filter(e => CATEGORIES.includes(e.category)).map(e => [e.id, e.category]));
-        day = workoutDay(next.map(e => ({ category: cats.get(e.exerciseId) ?? w.day })));
+        day = workoutDay(next.map(e => ({ category: cats.get(e.exerciseId) ?? dailyCategory(e.exerciseId) ?? w.day })));
       }
       w = { ...w, day, entries: next };
       await db.put('workouts', w);

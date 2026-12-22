@@ -4,7 +4,7 @@ import { animateStickman, drawStickman } from '../anim/stickman.js';
 import { formatKg } from '../logic/weights.js';
 import { thinPoints } from '../logic/stats.js';
 import { exerciseHistory, bestFromWorkouts } from '../logic/records.js';
-import { formatSets } from '../logic/workouts.js';
+import { formatSets, plural } from '../logic/workouts.js';
 import { openWeightSheet, getWeights, loadWorking, paintPair, escapeHtml } from './weight-sheet.js';
 import { openExerciseForm } from './exercise-form.js';
 import { openScreen, screenHead, screenCount } from './screen.js';
@@ -27,9 +27,11 @@ let opening = false;
 export async function openExerciseDetail(ex, { onClose, stacked } = {}) {
   if (opening || screenCount() > (stacked ? 1 : 0)) return; // brzi dvostruki dodir = jedan ekran
   opening = true;
-  let weights, workouts;
-  try { [weights, workouts] = await Promise.all([getWeights(ex.id), db.getAll('workouts')]); } finally { opening = false; }
-  const pair = await loadWorking(ex.id, workouts);
+  let weights, workouts, pair;
+  try {
+    [weights, workouts] = await Promise.all([getWeights(ex.id), db.getAll('workouts')]);
+    pair = await loadWorking(ex.id, workouts);
+  } finally { opening = false; }
   const anim = POSES[ex.animation];
   const s = openScreen();
   const c = s.el;
@@ -86,7 +88,7 @@ export async function openExerciseDetail(ex, { onClose, stacked } = {}) {
   if (best) {
     const el = c.querySelector('.record');
     el.hidden = false;
-    el.textContent = `🏆 Rekord: ${best.kg ? `${formatKg(best.kg)} × ${best.reps}` : `${best.reps} ponavljanja`}`;
+    el.textContent = `🏆 Rekord: ${best.kg ? `${formatKg(best.kg)} × ${best.reps}` : best.unit === 's' ? `${best.reps} s` : `${best.reps} ${plural(best.reps, 'ponavljanje', 'ponavljanja', 'ponavljanja')}`}`;
   }
 
   c.querySelector('[data-back]').addEventListener('click', s.close);
