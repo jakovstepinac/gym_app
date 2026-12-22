@@ -166,6 +166,10 @@ function fillGridSoon(c, active) {
 
 async function fillGrid(c, active, animate = false) {
   const [all, workouts] = await Promise.all([getExercises(), db.getAll('workouts')]);
+  const names = new Map(all.map(e => [e.id, e.name])); // vježba je usput mogla dobiti novo ime
+  let renamed = false;
+  for (const e of active.entries) { const name = names.get(e.exerciseId); if (name && name !== e.name) { e.name = name; renamed = true; } }
+  if (renamed) saveActive(active);
   const el = c.querySelector('.groups');
   if (animate) replayCascade(el);
   const extra = dailyAsExercises(loadDaily(), dayKey()).filter(e => e.category === category);
@@ -223,7 +227,7 @@ const openSets = single(async (ex, active, workouts, onChange) => {
       if (problem) {
         const inp = box.querySelector(`input[data-s="${si}"][data-k="${problem}"]`);
         inp.classList.add('invalid'); inp.focus();
-        toast(problem === 'reps' ? (ex.unit ? 'Upiši sekunde' : 'Upiši ponavljanja') : 'Provjeri kilažu');
+        toast(problem === 'kg' ? 'Provjeri kilažu' : `Upiši ${ex.unit ? 'sekunde' : 'ponavljanja'}${String(s.reps).trim() ? ' kao cijeli broj' : ''}`);
         return;
       }
       s.done = true; s.planned = false;
@@ -312,7 +316,7 @@ const openSets = single(async (ex, active, workouts, onChange) => {
   });
 });
 
-async function finish(c, active) {
+const finish = single(async (c, active) => {
   const bad = invalidSets(active.entries);
   if (bad) { toast(bad === 1 ? 'Jedna serija nije ispravno upisana (crveno)' : `Neispravno upisanih serija: ${bad} (crveno)`); return; }
   const entries = cleanEntries(active.entries);
@@ -333,4 +337,4 @@ async function finish(c, active) {
   toast(records.length ? `Trening spremljen 🏆 ${records.length} ${plural(records.length, 'rekord', 'rekorda', 'rekorda')}` : 'Trening spremljen 💪');
   refreshGrid();
   render(c);
-}
+});

@@ -461,3 +461,4 @@ body:has(.rest-bar) .screen { padding-bottom: calc(var(--safe-b) + 190px); }
   .card .weight-pill.pair span + span { padding-left: 7px; }
 }
 :is(.screen-head h2, .sheet h3, .card .name, .edit-list h4, .dialog p, .toast, .history li > span:first-child, .g-name) { overflow-wrap: anywhere; }
+@media (max-width: 340px) { .card .weight-pill.pair { gap: 5px; padding-inline: 7px; font-size: 12px; } .card .weight-pill.pair span + span { padding-left: 5px; } }

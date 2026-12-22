@@ -11,7 +11,7 @@ import { confirmDialog, toast } from './dialog.js';
 export function openWorkout(w, title, onChange) {
   const box = document.createElement('div');
   const sheet = openSheet(box);
-  const head = () => `<h3>${LABELS[w.day] ?? ''} · ${title}</h3>`;
+  const head = () => `<h3>${[LABELS[w.day], title].filter(Boolean).join(' · ')}</h3>`;
 
   function view() {
     box.innerHTML = `

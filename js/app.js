@@ -115,7 +115,7 @@ const canSwipe = target =>
 pager.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (!canSwipe(e.target)) return;
-  drag = { x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, axis: null, id: e.pointerId };
+  drag = { x0: e.clientX, x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, axis: null, id: e.pointerId };
 });
 window.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.id) return;
@@ -144,7 +144,12 @@ function endDrag(e) {
   else { placeTrack(0, true); placeIndicator(index); }
 }
 window.addEventListener('pointerup', endDrag);
-window.addEventListener('pointercancel', e => { if (drag?.axis === 'x') endDrag(e); else drag = null; });
+window.addEventListener('pointercancel', e => {
+  // potez s ruba ekrana je Androidov "natrag" – ne smije usput promijeniti i tab
+  const fromEdge = drag && (drag.x0 < 32 || drag.x0 > innerWidth - 32);
+  if (drag?.axis !== 'x') { drag = null; return; }
+  if (fromEdge) { drag = null; placeTrack(0, true); placeIndicator(index); } else endDrag(e);
+});
 function suppressClick() {
   const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
   window.addEventListener('click', stop, { capture: true, once: true });

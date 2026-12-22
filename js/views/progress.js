@@ -5,7 +5,7 @@ import { backStack } from '../back.js';
 import { slideSwap, reducedMotion } from '../motion.js';
 import { monthCount, weekStreak, weeklyCounts, splitCounts, setsInMonth, weightGains, monthSummary } from '../logic/stats.js';
 import { trainedWeights } from '../logic/records.js';
-import { completeDays, idsOn } from '../logic/daily.js';
+import { completeDays, gymDays, idsOn } from '../logic/daily.js';
 import { formatMinutes, plural } from '../logic/workouts.js';
 import { loadDaily } from './daily.js';
 import { renderBody } from './body.js';
@@ -121,7 +121,7 @@ async function renderStats(c) {
 /** Mjesečni pregled s usporedbom; tekući mjesec se uspoređuje s istim brojem dana prošlog. */
 function renderMonth(el, workouts, now, back = 0) {
   const daily = loadDaily();
-  const days = completeDays(daily.log, k => idsOn(daily, k));
+  const days = new Set([...completeDays(daily.log, k => idsOn(daily, k)), ...gymDays(workouts)]); // isto kao streak
   const at = n => new Date(now.getFullYear(), now.getMonth() - n, 1);
   const sum = (d, toDay) => monthSummary(workouts, days, d.getFullYear(), d.getMonth(), toDay);
   const d = at(back), cur = sum(d), prev = sum(at(back + 1), back ? 31 : now.getDate());
@@ -137,7 +137,7 @@ function renderMonth(el, workouts, now, back = 0) {
       <button class="press" data-next aria-label="Sljedeći mjesec" ${back ? '' : 'disabled'}>›</button>
     </div>
     <ul class="month-list">
-      ${row('Treninzi', 'workouts')}${row('Serije', 'sets')}${row('Novi rekordi', 'records')}${row('Dnevni izazov (dana)', 'dailyDays')}
+      ${row('Treninzi', 'workouts')}${row('Serije', 'sets')}${row('Novi rekordi', 'records')}${row('Aktivni dani', 'dailyDays')}
       <li><span>Prosječan trening</span><b>${cur.avgSeconds ? formatMinutes(cur.avgSeconds) : '—'}</b><small></small></li>
     </ul>
     <p class="muted">Usporedba: ${back ? 'mjesec prije' : `prošli mjesec do ${now.getDate()}. dana`}.</p>`;
