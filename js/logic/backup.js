@@ -46,3 +46,12 @@ export function exportUserExercises(user) {
     .map(e => [e.name, LABELS[e.category] ?? e.category, e.instructions].filter(Boolean).join(' — '))
     .join('\n');
 }
+
+const DAY = 24 * 60 * 60 * 1000;
+/** Treba li podsjetiti na backup: 30 dana od zadnjeg (prvi put: tjedan dana od prvog podatka); "Kasnije" odgađa 7 dana. */
+export function needsBackup({ last, firstData, snooze }, now = new Date()) {
+  const age = iso => (date(iso) ? (now - new Date(iso)) / DAY : null);
+  const data = age(firstData), done = age(last), later = age(snooze);
+  if (data == null || (later != null && later < 7)) return false;
+  return done == null ? data >= 7 : done >= 30;
+}

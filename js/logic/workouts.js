@@ -43,7 +43,7 @@ export function cleanEntries(entries) {
       exerciseId: e.exerciseId,
       name: e.name,
       sets: e.sets
-        .filter(s => filled(s.reps) && !setProblem(s))
+        .filter(s => !s.planned && filled(s.reps) && !setProblem(s))
         .map(s => ({ reps: parseReps(s.reps), kg: parseKg(s.kg) })),
     }))
     .filter(e => e.sets.length);
@@ -70,7 +70,14 @@ export function setProblem(s) {
 }
 
 /** Broj serija koje se ne mogu spremiti (prije cleanEntries). */
-export const invalidSets = entries => entries.reduce((n, e) => n + e.sets.filter(setProblem).length, 0);
+export const invalidSets = entries => entries.reduce((n, e) => n + e.sets.filter(s => !s.planned && setProblem(s)).length, 0);
+
+/** Serije od prošlog puta kao tekst za polja; `planned` = još nije odrađena (ne broji se dok nema ✓). */
+export const fillFromLast = sets =>
+  sets.map(s => ({ reps: String(s.reps), kg: s.kg == null ? '' : String(s.kg).replace('.', ','), planned: true }));
+
+export const countDone = sets => sets.filter(s => !s.planned && parseInt(s.reps, 10) > 0).length;
+export const countPlanned = entries => entries.reduce((n, e) => n + e.sets.filter(s => s.planned && filled(s.reps)).length, 0);
 
 export function formatSets(sets) {
   if (!sets?.length) return '';

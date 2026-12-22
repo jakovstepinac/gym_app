@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBackup, parseBackup, exportUserExercises } from '../js/logic/backup.js';
+import { buildBackup, parseBackup, exportUserExercises, needsBackup } from '../js/logic/backup.js';
 
 const e = { id: 'u-1', name: 'Kosi potisak', category: 'push', instructions: '', mistakes: [] };
 const w = { id: 'w1', exerciseId: 'u-1', kg: 40, date: '2026-12-01T10:00:00Z' };
@@ -77,4 +77,16 @@ test('backup carries the daily challenge', () => {
   assert.equal(fixed.ok, true);
   assert.equal(fixed.data.daily.targets.sklekovi, 20);
   assert.deepEqual(fixed.data.daily.log, {});
+});
+
+test('backup reminder: monthly, first one after a week of data, can be postponed', () => {
+  const now = new Date('2026-12-22T12:00:00Z'), ago = d => new Date(now - d * 864e5).toISOString();
+  assert.equal(needsBackup({ last: null, firstData: null, snooze: null }, now), false);
+  assert.equal(needsBackup({ last: null, firstData: ago(3), snooze: null }, now), false);
+  assert.equal(needsBackup({ last: null, firstData: ago(8), snooze: null }, now), true);
+  assert.equal(needsBackup({ last: ago(29), firstData: ago(200), snooze: null }, now), false);
+  assert.equal(needsBackup({ last: ago(31), firstData: ago(200), snooze: null }, now), true);
+  assert.equal(needsBackup({ last: ago(31), firstData: ago(200), snooze: ago(2) }, now), false);
+  assert.equal(needsBackup({ last: ago(31), firstData: ago(200), snooze: ago(8) }, now), true);
+  assert.equal(needsBackup({ last: 'smeće', firstData: ago(8), snooze: 'x' }, now), true);
 });

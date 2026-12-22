@@ -1,13 +1,17 @@
 import { db } from '../db.js';
 import { groupExercises } from '../logic/exercises.js';
-import { currentKg } from '../logic/weights.js';
-import { lastResult, formatSets, cleanEntries, workoutDay, formatDuration, setProblem, invalidSets, plural } from '../logic/workouts.js';
+import { lastResult, formatSets, cleanEntries, workoutDay, formatDuration, setProblem, invalidSets, plural, fillFromLast, countDone, countPlanned } from '../logic/workouts.js';
+import { needsBackup } from '../logic/backup.js';
+import { beats, bestSet, bestFromWorkouts, newRecords } from '../logic/records.js';
+import { currentKg, formatKg, parseKg } from '../logic/weights.js';
 import { CATEGORIES } from '../logic/exercises.js';
 import { getExercises, exerciseCard, segmented, groupedGrid, replayCascade, LABELS } from './exercises.js';
 import { getWeights, escapeHtml } from './weight-sheet.js';
 import { openSheet } from './sheet.js';
 import { confirmDialog, toast } from './dialog.js';
-import { renderDaily } from './daily.js';
+import { renderDaily, loadDaily } from './daily.js';
+import { beginRest, resumeRest, stopRest } from './rest.js';
+import { makeBackup, lastBackup, snoozeBackup, backupSnooze } from './settings.js';
 import { haptic } from '../motion.js';
 
 const KEY = 'activeWorkout';
@@ -18,7 +22,9 @@ let timer = null;
 
 const fmtDate = iso => new Date(iso).toLocaleDateString('hr-HR', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' });
 const saveActive = w => localStorage.setItem(KEY, JSON.stringify(w));
-const doneSets = e => e.sets.filter(s => parseInt(s.reps, 10) > 0).length;
+const doneSets = e => countDone(e.sets);
+const hasReps = e => e.sets.some(s => parseInt(s.reps, 10) > 0); // i serije koje još nemaju ✓
+const recordText = s => (s.kg ? `${formatKg(s.kg)} × ${s.reps}` : `${s.reps} ${plural(s.reps, 'ponavljanje', 'ponavljanja', 'ponavljanja')}`);
 const serija = n => plural(n, 'serija', 'serije', 'serija');
 const vjezbi = n => `${n} ${plural(n, 'vježba', 'vježbe', 'vježbi')}`;
 
@@ -29,7 +35,7 @@ function loadActive() {
   if (Number.isNaN(Date.parse(a.date))) a.date = new Date().toISOString();
   if (!Array.isArray(a.entries)) a.entries = [];
   // stariji format (dan + sve vježbe unaprijed): zadrži samo vježbe sa serijama
-  a.entries = a.entries.filter(e => e && e.exerciseId && Array.isArray(e.sets) && e.sets.length && doneSets(e)).map(e => ({ ...e, category: e.category ?? a.day }));
+  a.entries = a.entries.filter(e => e && e.exerciseId && Array.isArray(e.sets) && hasReps(e)).map(e => ({ ...e, category: e.category ?? a.day }));
   delete a.day; delete a.open;
   return a;
 }
@@ -38,10 +44,16 @@ export async function render(c) {
   container = c;
   clearInterval(timer);
   const active = loadActive();
-  if (active) return renderActive(c, active);
+  if (active) { resumeRest(); return renderActive(c, active); }
+  stopRest();
 
   const workouts = (await db.getAll('workouts')).sort((a, b) => b.date.localeCompare(a.date));
+  const remind = await backupDue(workouts);
   c.innerHTML = `
+    ${remind ? `<section class="backup-card glass">
+      <div><strong>Vrijeme je za backup</strong><p>${lastBackup() ? 'Zadnji si napravio prije više od mjesec dana.' : 'Još nema zabilježenog backupa.'} Podaci postoje samo na ovom mobitelu.</p></div>
+      <div class="row-btns"><button class="btn ghost glass press" data-later>Kasnije</button><button class="btn primary press" data-backup-now>Napravi backup</button></div>
+    </section>` : ''}
     <button class="start-btn press" data-start>
       <span class="start-icon"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span>
       <span><strong>Započni trening</strong><small>Vježbe biraš usput, kako su mašine slobodne</small></span>
@@ -56,6 +68,9 @@ export async function render(c) {
         <span class="row-sub">${w.entries.length} vj.</span>
       </button>`).join('')}</div>`;
   renderDaily(c.querySelector('[data-daily]'));
+  const hideReminder = () => c.querySelector('.backup-card')?.remove();
+  c.querySelector('[data-later]')?.addEventListener('click', () => { snoozeBackup(); hideReminder(); toast('Podsjetit ću te za tjedan dana'); });
+  c.querySelector('[data-backup-now]')?.addEventListener('click', async () => { if (await makeBackup()) { hideReminder(); toast('Backup napravljen'); } });
   c.querySelector('[data-start]').addEventListener('click', () => {
     haptic(12);
     saveActive({ id: crypto.randomUUID(), date: new Date().toISOString(), entries: [] });
@@ -63,6 +78,13 @@ export async function render(c) {
     render(c);
   });
   c.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => showWorkout(workouts.find(w => w.id === b.dataset.id))));
+}
+
+async function backupDue(workouts) {
+  const [weights, photos] = await Promise.all([db.getAll('weights'), db.getAll('photos')]);
+  // početne težine iz popisa vježbi nisu korisnikov podatak
+  const dates = [...workouts, ...photos, ...weights.filter(w => !String(w.id).startsWith('seed-'))].map(x => x.date).concat(Object.keys(loadDaily().log));
+  return needsBackup({ last: lastBackup(), snooze: backupSnooze(), firstData: dates.sort()[0] ?? null });
 }
 
 function showWorkout(w) {
@@ -111,6 +133,7 @@ async function renderActive(c, active) {
   c.querySelector('[data-cancel]').addEventListener('click', async () => {
     if (!await confirmDialog('Odustati od treninga? Upisane serije se neće spremiti.', { ok: 'Odustani od treninga', cancel: 'Nastavi', danger: true })) return;
     localStorage.removeItem(KEY);
+    stopRest();
     render(c);
   });
   c.querySelector('[data-finish]').addEventListener('click', () => finish(c, active));
@@ -135,8 +158,9 @@ async function fillGrid(c, active, animate = false) {
       const entry = active.entries.find(e => e.exerciseId === ex.id);
       const n = entry ? doneSets(entry) : 0;
       card.classList.toggle('logged', n > 0);
-      pill.className = `weight-pill glass press ${n ? 'has' : 'empty'}`;
-      pill.textContent = n ? `${n} ${serija(n)}` : '+ Serija';
+      const planned = entry ? countPlanned([entry]) : 0;
+      pill.className = `weight-pill glass press ${n || planned ? 'has' : 'empty'}`;
+      pill.textContent = planned ? `${n} od ${n + planned}` : n ? `${n} ${serija(n)}` : '+ Serija';
     };
     paint();
     const open = e => { e.stopPropagation(); openSets(ex, active, workouts, () => { paint(); updateSummary(c, active); }); };
@@ -155,18 +179,43 @@ async function openSets(ex, active, workouts, onChange) {
     active.entries.push(entry);
   }
   const last = lastResult(workouts, ex.id);
+  const record = bestFromWorkouts(workouts, ex.id);
   const box = document.createElement('div');
   box.className = 'sets-sheet';
+
+  /** ✓ = serija odrađena: broji se, provjeri rekord i pokreni odmor. Ponovni dodir poništava. */
+  const tickSet = (si, mark) => {
+    const s = entry.sets[si];
+    if (s.done) { s.done = false; s.planned = true; }
+    else {
+      const problem = String(s.reps).trim() === '' ? 'reps' : setProblem(s);
+      if (problem) {
+        const inp = box.querySelector(`input[data-s="${si}"][data-k="${problem}"]`);
+        inp.classList.add('invalid'); inp.focus();
+        toast(problem === 'reps' ? 'Upiši ponavljanja' : 'Provjeri kilažu');
+        return;
+      }
+      s.done = true; s.planned = false;
+      document.activeElement?.blur?.(); // sakrij tipkovnicu za vrijeme odmora
+      haptic(12);
+      const [now, ...others] = [s, ...entry.sets.filter(x => x !== s && x.done && !setProblem(x))].map(x => ({ reps: Number(x.reps), kg: parseKg(x.kg) }));
+      if (record && beats(now, bestSet([record, ...others]))) toast(`Novi rekord 🏆 ${recordText(now)}`);
+      beginRest();
+    }
+    mark(si); saveActive(active); onChange();
+  };
 
   const draw = focusLast => {
     box.innerHTML = `
       <h3>${escapeHtml(ex.name)}</h3>
-      <div class="last">${last ? `Zadnje: ${escapeHtml(formatSets(last.sets))}` : 'Prvi put'}</div>
-      <div class="set-grid"><span>#</span><span>Ponavljanja</span><span>kg</span><span></span>
+      <div class="last">${last ? `Zadnje: ${escapeHtml(formatSets(last.sets))}` : 'Prvi put'}${record ? `<br>Rekord: ${recordText(record)}` : ''}</div>
+      ${last ? '<button class="btn ghost glass press fill-btn" data-fill>Popuni kao prošli put</button>' : ''}
+      <div class="set-grid"><span>#</span><span>Ponavljanja</span><span>kg</span><span>✓</span><span></span>
       ${entry.sets.map((s, si) => `
         <span class="set-no">${si + 1}</span>
         <input class="field glass" inputmode="numeric" data-s="${si}" data-k="reps" aria-label="Ponavljanja, ${si + 1}. serija" value="${escapeHtml(s.reps)}" placeholder="0">
         <input class="field glass" inputmode="decimal" data-s="${si}" data-k="kg" aria-label="Kilaža, ${si + 1}. serija" value="${escapeHtml(s.kg)}" placeholder="—">
+        <button class="set-check press" data-tick="${si}" aria-label="${si + 1}. serija odrađena"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
         <button class="x press" data-rm="${si}" aria-label="Makni seriju">×</button>`).join('')}
       </div>
       <div class="row-btns">
@@ -175,7 +224,15 @@ async function openSets(ex, active, workouts, onChange) {
       </div>`;
     const mark = si => {
       const p = setProblem(entry.sets[si]);
-      box.querySelectorAll(`input[data-s="${si}"]`).forEach(i => i.classList.toggle('invalid', p === i.dataset.k));
+      box.querySelectorAll(`input[data-s="${si}"]`).forEach(i => {
+        i.classList.toggle('invalid', p === i.dataset.k);
+        i.classList.toggle('planned', !!entry.sets[si].planned);
+      });
+      const tick = box.querySelector(`[data-tick="${si}"]`);
+      tick.classList.toggle('on', !!entry.sets[si].done);
+      tick.setAttribute('aria-pressed', String(!!entry.sets[si].done));
+      const fill = box.querySelector('[data-fill]'); // samo dok ništa nije upisano, da ne prebriše
+      if (fill) fill.hidden = entry.sets.some(s => String(s.reps).trim() !== '');
     };
     entry.sets.forEach((_, si) => mark(si));
     box.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => {
@@ -186,13 +243,19 @@ async function openSets(ex, active, workouts, onChange) {
       saveActive(active);
       onChange();
     }));
+    box.querySelectorAll('[data-tick]').forEach(b => b.addEventListener('click', () => tickSet(Number(b.dataset.tick), mark)));
+    box.querySelector('[data-fill]')?.addEventListener('click', () => {
+      entry.sets = fillFromLast(last.sets);
+      haptic();
+      saveActive(active); onChange(); draw();
+    });
     box.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => {
       entry.sets.splice(Number(b.dataset.rm), 1);
       saveActive(active); onChange(); draw();
     }));
     box.querySelector('[data-add]').addEventListener('click', () => {
       const prev = entry.sets.at(-1);
-      entry.sets.push({ reps: prev?.reps ?? '', kg: prev?.kg ?? '' });
+      entry.sets.push({ reps: prev?.reps ?? '', kg: prev?.kg ?? '', ...(prev?.planned && { planned: true }) });
       haptic();
       saveActive(active); onChange(); draw(true);
     });
@@ -206,7 +269,7 @@ async function openSets(ex, active, workouts, onChange) {
     onClose: () => {
       // vježba bez ijedne upisane serije ne ostaje u treningu
       entry.sets = entry.sets.filter(s => s.reps !== '' || s.kg !== '');
-      if (!doneSets(entry)) active.entries.splice(active.entries.indexOf(entry), 1);
+      if (!hasReps(entry)) active.entries.splice(active.entries.indexOf(entry), 1);
       saveActive(active);
       onChange();
     },
@@ -217,13 +280,17 @@ async function finish(c, active) {
   const bad = invalidSets(active.entries);
   if (bad) { toast(bad === 1 ? 'Jedna serija nije ispravno upisana (crveno)' : `Neispravno upisanih serija: ${bad} (crveno)`); return; }
   const entries = cleanEntries(active.entries);
-  if (!entries.length) { toast('Upiši barem jednu seriju'); return; }
+  const planned = countPlanned(active.entries);
+  if (!entries.length) { toast(planned ? 'Označi ✓ na serijama koje si odradio' : 'Upiši barem jednu seriju'); return; }
   const day = workoutDay(active.entries.filter(e => entries.some(x => x.exerciseId === e.exerciseId)));
-  if (!await confirmDialog(`Završiti trening? ${vjezbi(entries.length)} će se spremiti.`, { ok: 'Završi' })) return;
+  const skipped = planned ? ` Bez ✓ i neće se spremiti: ${planned} ${serija(planned)}.` : '';
+  if (!await confirmDialog(`Završiti trening? Sprema se: ${vjezbi(entries.length)}.${skipped}`, { ok: 'Završi' })) return;
   // Namjerno ne dira težine vježbi – njih mijenja samo korisnik.
+  const records = newRecords(entries, (await db.getAll('workouts')).filter(w => w.id !== active.id));
   await db.put('workouts', { id: active.id, date: active.date, day, entries });
   localStorage.removeItem(KEY);
   haptic([12, 60, 18]);
-  toast('Trening spremljen 💪');
+  stopRest();
+  toast(records.length ? `Trening spremljen 🏆 ${records.length} ${plural(records.length, 'rekord', 'rekorda', 'rekorda')}` : 'Trening spremljen 💪');
   render(c);
 }

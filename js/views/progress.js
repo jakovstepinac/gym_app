@@ -4,6 +4,7 @@ import { confirmDialog, toast } from './dialog.js';
 import { backStack } from '../back.js';
 import { slideSwap, reducedMotion } from '../motion.js';
 import { monthCount, weekStreak, weeklyCounts, splitCounts, setsInMonth, weightGains } from '../logic/stats.js';
+import { trainedWeights } from '../logic/records.js';
 import { getExercises } from './exercises.js';
 import { escapeHtml } from './weight-sheet.js';
 
@@ -60,7 +61,7 @@ async function renderStats(c) {
   const weeks = weeklyCounts(workouts, now, 8);
   const split = splitCounts(workouts);
   const splitTotal = split.push + split.pull + split.legs;
-  const gains = weightGains(exercises, weights).slice(0, 6);
+  const gains = weightGains(exercises, trainedWeights(weights, workouts)).slice(0, 6);
   const maxWeek = Math.max(3, ...weeks.map(w => w.count));
   const streak = weekStreak(workouts, now);
 
@@ -101,7 +102,7 @@ async function renderStats(c) {
         <li><span class="g-name">${escapeHtml(g.name)}</span>
           <span class="g-kg">${fmtKg(g.from)} → ${fmtKg(g.to)}</span>
           <span class="g-pct ${g.diff < 0 ? 'down' : ''}">${g.pct == null ? 'novo' : `${g.diff > 0 ? '+' : ''}${String(g.pct).replace('.', ',')}%`}</span></li>`).join('')}</ul>`
-      : '<p class="muted">Kad promijeniš težinu na nekoj vježbi, ovdje vidiš koliko si napredovao.</p>'}
+      : '<p class="muted">Kad na treningu digneš više nego prije, ovdje vidiš koliko si napredovao.</p>'}
     </section>`;
 
   // brojanje samo pri prvom prikazu; osvježavanje pokaže broj odmah

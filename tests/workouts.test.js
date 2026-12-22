@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lastResult, formatSets, planEntries, cleanEntries, workoutDay, formatDuration } from '../js/logic/workouts.js';
+import { lastResult, formatSets, planEntries, cleanEntries, workoutDay, formatDuration, fillFromLast, countDone, countPlanned } from '../js/logic/workouts.js';
 
 test('workoutDay: category with most logged exercises, ties go to first logged', () => {
   assert.equal(workoutDay([{ category: 'pull' }, { category: 'push' }, { category: 'push' }]), 'push');
@@ -105,4 +105,15 @@ test('plural follows Croatian rules', () => {
 
 test('kg shown with a decimal comma', () => {
   assert.equal(formatSets([{ reps: 8, kg: 7.5 }]), '1×8 @ 7,5 kg');
+});
+
+test('sets filled from last time count only after they are ticked', () => {
+  const filled = fillFromLast([{ reps: 10, kg: 62.5 }, { reps: 8, kg: null }]);
+  assert.deepEqual(filled, [{ reps: '10', kg: '62,5', planned: true }, { reps: '8', kg: '', planned: true }]);
+  assert.equal(countDone(filled), 0);
+  assert.equal(countPlanned([{ exerciseId: 'a', sets: filled }]), 2);
+  const e = { exerciseId: 'a', name: 'A', sets: [{ ...filled[0], planned: false }, filled[1]] };
+  assert.equal(countDone(e.sets), 1);
+  assert.deepEqual(cleanEntries([e])[0].sets, [{ reps: 10, kg: 62.5 }]);
+  assert.equal(invalidSets([{ exerciseId: 'a', sets: [{ reps: '8-10', kg: '', planned: true }] }]), 0);
 });

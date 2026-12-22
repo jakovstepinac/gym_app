@@ -3,6 +3,8 @@ import { POSES } from '../anim/poses.js';
 import { animateStickman, drawStickman } from '../anim/stickman.js';
 import { currentKg, formatKg } from '../logic/weights.js';
 import { thinPoints } from '../logic/stats.js';
+import { exerciseHistory, bestFromWorkouts } from '../logic/records.js';
+import { formatSets } from '../logic/workouts.js';
 import { openWeightSheet, getWeights, countTo, escapeHtml } from './weight-sheet.js';
 import { openExerciseForm } from './exercise-form.js';
 import { openScreen, screenHead, isScreenOpen } from './screen.js';
@@ -22,8 +24,8 @@ let opening = false;
 export async function openExerciseDetail(ex, { onClose } = {}) {
   if (opening || isScreenOpen()) return; // brzi dvostruki dodir = jedan ekran
   opening = true;
-  let weights;
-  try { weights = (await getWeights(ex.id)).sort((a, b) => a.date.localeCompare(b.date)); } finally { opening = false; }
+  let weights, workouts;
+  try { [weights, workouts] = await Promise.all([getWeights(ex.id), db.getAll('workouts')]); } finally { opening = false; }
   const kg = currentKg(weights);
   const anim = POSES[ex.animation];
   const s = openScreen();
@@ -40,6 +42,7 @@ export async function openExerciseDetail(ex, { onClose } = {}) {
           <button class="weight-pill glass press ${kg == null ? 'empty' : 'has'}">${formatKg(kg)}</button>
           <span style="color:var(--muted);font-size:13px">dodirni za promjenu</span>
         </div>
+        <div class="record" hidden></div>
         <div class="chart-wrap"></div>
         <ul class="history"></ul>
       </div>
@@ -53,7 +56,13 @@ export async function openExerciseDetail(ex, { onClose } = {}) {
   const startT = setTimeout(() => { if (anim) stopAnim = animateStickman(c.querySelector('.stage svg'), anim); }, 380);
   if (anim) drawStickman(c.querySelector('.stage svg'), anim, 0); // odmah nacrtaj prvi položaj
   s.onClose(() => { clearTimeout(startT); stopAnim(); onClose?.(); });
-  renderHistory(c, weights);
+  renderHistory(c, exerciseHistory(ex.id, weights, workouts));
+  const best = bestFromWorkouts(workouts, ex.id);
+  if (best) {
+    const el = c.querySelector('.record');
+    el.hidden = false;
+    el.textContent = `🏆 Rekord: ${best.kg ? `${formatKg(best.kg)} × ${best.reps}` : `${best.reps} ponavljanja`}`;
+  }
 
   c.querySelector('[data-back]').addEventListener('click', s.close);
 
@@ -65,7 +74,7 @@ export async function openExerciseDetail(ex, { onClose } = {}) {
     pill.classList.toggle('has', next != null);
     pill.classList.toggle('empty', next == null);
     countTo(pill, before, next, formatKg);
-    renderHistory(c, (await getWeights(ex.id)).sort((a, b) => a.date.localeCompare(b.date)));
+    renderHistory(c, exerciseHistory(ex.id, await getWeights(ex.id), workouts));
   });
 
   c.querySelector('[data-edit]')?.addEventListener('click', async () => {
@@ -78,11 +87,12 @@ export async function openExerciseDetail(ex, { onClose } = {}) {
   });
 }
 
-function renderHistory(c, weights) {
+function renderHistory(c, history) {
+  const weights = history.filter(p => p.kg != null);
   const wrap = c.querySelector('.chart-wrap');
   wrap.innerHTML = weights.length >= 2 ? chartSvg(weights) : '';
-  c.querySelector('.history').innerHTML = [...weights].reverse().slice(0, 8)
-    .map(w => `<li><span>${fmtDate(w.date)}</span><span>${formatKg(w.kg)}</span></li>`).join('');
+  c.querySelector('.history').innerHTML = [...history].reverse().slice(0, 8)
+    .map(w => `<li><span>${fmtDate(w.date)}</span><span>${w.sets ? formatSets(w.sets) : formatKg(w.kg)}</span></li>`).join('');
 }
 
 function chartSvg(all) {
