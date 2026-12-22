@@ -71,7 +71,7 @@ function alarm(mine) {
 
 const typing = () => !!document.activeElement?.matches('input, textarea');
 function paintVeil(left) {
-  const on = left > 2 && darkRest() && !typing() && document.visibilityState === 'visible' && Date.now() - touched > 8000;
+  const on = (veil || left > 2) && darkRest() && !typing() && document.visibilityState === 'visible' && Date.now() - touched > 8000; // kad jednom stoji, ostaje i za "Kreni!"
   if (!on) { hideVeil(); return; }
   if (!veil) {
     veil = document.createElement('button');
@@ -80,7 +80,10 @@ function paintVeil(left) {
     veil.addEventListener('click', () => { touched = Date.now(); hideVeil(); });
     document.body.append(veil);
   }
-  veil.textContent = formatSeconds(left);
+  // minute iznad sekundi: brojke preko cijele širine, da se vide s poda
+  const min = Math.floor(left / 60);
+  veil.classList.toggle('over', !left);
+  veil.innerHTML = !left ? '<span>Kreni!</span>' : min ? `<span>${min}</span><span>${String(left % 60).padStart(2, '0')}</span>` : `<span>${left}</span>`;
 }
 function hideVeil() { veil?.remove(); veil = null; }
 for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, e => { if (e.target !== veil) touched = Date.now(); }, true);

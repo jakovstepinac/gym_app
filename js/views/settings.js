@@ -54,7 +54,7 @@ export async function render(c) {
       <h3>Odmor između serija</h3>
       <p>Kreće kad na seriji dodirneš ✓.</p>
       <div class="chips">${REST_OPTIONS.map(n => `<button class="chip press" data-rest="${n}">${n ? `${n} s` : 'Isklj.'}</button>`).join('')}</div>
-      <div class="target-row ping-row"><button class="set-check press" data-bgping aria-label="Zatamni ekran za vrijeme odmora"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><span>Zatamni ekran za vrijeme odmora<small>štedi bateriju, a ping se čuje; nemoj sam gasiti ekran</small></span></div>
+      <div class="target-row ping-row"><button class="set-check press" data-bgping aria-label="Zatamni ekran za vrijeme odmora"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><span>Zatamni ekran za vrijeme odmora<small>veliko odbrojavanje na crnom, ping se čuje; nemoj sam gasiti ekran</small></span></div>
       <button class="btn ghost glass press" data-pingtest style="width:100%">Isprobaj ping</button>
     </section>
     <section class="settings glass">
