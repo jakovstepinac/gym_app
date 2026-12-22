@@ -43,6 +43,7 @@ export function openScreen() {
 }
 
 export function closeAllScreens() { [...open].reverse().forEach(e => e.close()); }
+export const screenCount = () => open.length;
 export const isScreenOpen = () => open.length > 0;
 
 /** Zaglavlje ekrana: strelica natrag + naslov. */

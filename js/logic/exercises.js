@@ -1,8 +1,9 @@
 export const CATEGORIES = ['push', 'pull', 'legs'];
 export const GROUPS = {
-  push: ['Prsa', 'Ramena', 'Triceps', 'Držanje'],
+  push: ['Prsa', 'Ramena', 'Triceps'],
   pull: ['Leđa', 'Biceps', 'Podlaktica', 'Držanje'],
-  legs: ['Noge', 'Trbuh', 'Držanje'],
+  legs: ['Noge', 'Trbuh'],
+  home: ['Bez opreme', 'Švedske ljestve', 'Bučice'], // držanje, za doma – nije dan treninga
 };
 export const OWN_GROUP = 'Moje vježbe';
 

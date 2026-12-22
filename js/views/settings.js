@@ -7,6 +7,7 @@ import { META_KEY, loadMeta } from './meta.js';
 import { BODY_KEY, loadBody } from './body.js';
 import { REST_OPTIONS } from '../logic/rest.js';
 import { restSecs, setRestSecs } from './rest.js';
+import { loadPosture, savePosture } from './posture-store.js';
 import { haptic } from '../motion.js';
 import { screenOffPing, setScreenOffPing, ping, schedulePing } from '../sound.js';
 
@@ -24,7 +25,7 @@ function backupDone() { localStorage.setItem(LAST, new Date().toISOString()); lo
 export async function makeBackup() {
   const [exercises, weights, workouts, photos] = await Promise.all(['exercises', 'weights', 'workouts', 'photos'].map(s => db.getAll(s)));
   const ph = await Promise.all(photos.map(async p => ({ id: p.id, date: p.date, dataUrl: await blobToDataUrl(p.blob) })));
-  const ok = await shareOrDownload(`gym-backup-${today()}.json`, buildBackup({ exercises, weights, workouts, photos: ph, activeWorkout: readActive(), daily: loadDaily(), exMeta: loadMeta(), bodyWeight: loadBody() }), 'application/json');
+  const ok = await shareOrDownload(`gym-backup-${today()}.json`, buildBackup({ exercises, weights, workouts, photos: ph, activeWorkout: readActive(), daily: loadDaily(), exMeta: loadMeta(), bodyWeight: loadBody(), posture: loadPosture() }), 'application/json');
   if (ok) backupDone();
   return ok;
 }
@@ -114,6 +115,7 @@ export async function render(c) {
       else localStorage.removeItem(ACTIVE);
       if (r.data.daily) localStorage.setItem(DAILY_KEY, JSON.stringify(r.data.daily));
       if (r.data.exMeta) localStorage.setItem(META_KEY, JSON.stringify(r.data.exMeta));
+      if (r.data.posture) savePosture(r.data.posture);
       if (r.data.bodyWeight) localStorage.setItem(BODY_KEY, JSON.stringify(r.data.bodyWeight));
       backupDone(); // podaci su upravo jednaki datoteci
     } catch {

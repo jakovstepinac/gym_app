@@ -414,7 +414,6 @@ body:has(.sheet:not(.closing)):has(.rest-bar) .toast { bottom: auto; top: calc(v
 .weight-row .weight-pill.pair small { font-size: 12px; }
 .pair-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .pair-edit label { display: grid; gap: 6px; font-weight: 700; }
-.pair-edit label small { display: none; }
 .pair-edit .kg-input { width: 100%; height: 56px; }
 .pair-note { margin: 12px 0 8px; }
 .pair-info { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
@@ -422,38 +421,11 @@ body:has(.sheet:not(.closing)):has(.rest-bar) .toast { bottom: auto; top: calc(v
 .pair-info small { display: block; font-size: 12px; color: var(--muted); }
 .pair-info b { font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
 
-/* --- birač ponavljanja i kilaže --- */
-.picker { display: grid; grid-template-columns: 1fr 1.25fr; gap: 10px; margin: 4px 0 12px; }
-.picker.even { grid-template-columns: 1fr 1fr; }
-.picker[hidden] { display: none; }
-.num { min-width: 0; padding: 8px 6px 6px; border-radius: 22px; background: rgba(0,0,0,.3); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); text-align: center; }
-.num small { font-size: 12px; font-weight: 700; color: var(--muted); }
-.num-row { display: grid; grid-template-columns: 38px 1fr 38px; align-items: center; }
-.num-btn { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.09); font-size: 24px; font-weight: 600; line-height: 1; }
-.num-col { position: relative; height: 132px; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; touch-action: pan-y; outline: none; -webkit-mask: linear-gradient(transparent, #000 40%, #000 60%, transparent); mask: linear-gradient(transparent, #000 40%, #000 60%, transparent); }
-.num-col::-webkit-scrollbar { display: none; }
-.num-col::before, .num-col::after { content: ''; display: block; height: 44px; }
-.num-col div { height: 44px; line-height: 44px; scroll-snap-align: center; font-size: 18px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
-.num-col .on { font-size: 24px; font-weight: 900; color: #fff; }
-.picker.even .num-row { grid-template-columns: 34px 1fr 34px; }
-.picker.even .num-btn { width: 34px; height: 34px; }
-.set-grid .field.sel { border-color: rgba(255,45,61,.55); background: rgba(255,45,61,.12); }
-.set-grid .field.cell { box-shadow: 0 0 0 2px rgba(255,45,61,.35); }
-.set-grid .field::placeholder { color: rgba(244,244,245,.35); }
 /* ploča serija stane ispod trake odmora; ako nema mjesta, klizi samo popis serija */
 .sets-sheet { display: flex; flex-direction: column; max-height: calc(100dvh - 132px - var(--safe-b)); }
 .sets-sheet > * { flex: none; }
 .sets-sheet > .set-grid { flex: 0 1 auto; padding-bottom: 3px; min-height: 80px; max-height: none; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
-.edit-list { max-height: 34vh; }
-@media (max-height: 720px) {
-  .num-col { height: 100px; }
-  .num-col::before, .num-col::after { height: 28px; }
-  .sets-sheet .pair-info { margin-bottom: 6px; }
-  .sets-sheet .pair-info div { padding: 5px 14px; }
-}
 
-/* --- prijedlog vježbe za držanje --- */
-.card.tip:not(.logged)::after { content: 'Prijedlog'; position: absolute; top: 10px; right: 10px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; background: var(--red); color: #fff; }
 /* traka odmora ne smije skrivati kraj teksta na ekranu vježbe */
 body:has(.rest-bar) .screen { padding-bottom: calc(var(--safe-b) + 190px); }
 
@@ -462,3 +434,10 @@ body:has(.rest-bar) .screen { padding-bottom: calc(var(--safe-b) + 190px); }
 .sm-wall { fill: rgba(255,255,255,.04); stroke: #3f3f47; stroke-width: 1; }
 .ping-row { margin: 14px 0; }
 .ping-row .set-check { flex: none; }
+
+/* --- držanje (doma): namjerno tiše od Push/Pull/Legs --- */
+.home-link { width: 100%; display: flex; align-items: center; justify-content: space-between; margin: 10px 0 16px; padding: 10px 16px; border-radius: 18px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); font-size: 14px; font-weight: 700; }
+.home-link small { margin-left: 6px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.home-link svg { width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.posture-note { margin: 0 4px 6px; color: var(--muted); font-size: 14px; }
+.section[hidden] { display: none; }

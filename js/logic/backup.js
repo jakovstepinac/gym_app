@@ -2,6 +2,7 @@ import { MAX_KG } from './weights.js';
 import { maxReps } from './workouts.js';
 import { normalizeDaily } from './daily.js';
 import { normalizeMeta } from './goals.js';
+import { normalizePosture } from './posture.js';
 import { normalizeBody } from './body.js';
 
 export const BACKUP_VERSION = 1;
@@ -41,6 +42,7 @@ export function parseBackup(text) {
   data.activeWorkout = active;
   data.daily = obj.daily ? normalizeDaily(obj.daily) : null;
   data.exMeta = obj.exMeta ? normalizeMeta(obj.exMeta) : null;
+  data.posture = obj.posture ? normalizePosture(obj.posture) : null;
   data.bodyWeight = obj.bodyWeight ? normalizeBody(obj.bodyWeight) : null;
   return { ok: true, data };
 }

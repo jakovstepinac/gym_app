@@ -3,13 +3,12 @@ import { groupExercises } from '../logic/exercises.js';
 import { lastResult, formatSets, cleanEntries, workoutDay, formatDuration, setProblem, invalidSets, plural, fillFromLast, countDone, countPlanned, workoutSeconds, formatMinutes } from '../logic/workouts.js';
 import { needsBackup } from '../logic/backup.js';
 import { beats, bestSet, bestFromWorkouts, newRecords } from '../logic/records.js';
-import { formatKg, parseKg } from '../logic/weights.js';
+import { formatKg, parseKg, kgText } from '../logic/weights.js';
 import { suggestKg, fillSuggested } from '../logic/goals.js';
 import { lastTrained, agoText } from '../logic/stats.js';
 import { metaOf, metaButton, metaForm } from './meta.js';
 import { openWorkout } from './workout-detail.js';
-import { loadBody, renderBody } from './body.js';
-import { setPicker, bindCell, snapReps, kgText } from './picker.js';
+import { loadBody } from './body.js';
 import { dailyAsExercises, dailyCategory, dayKey } from '../logic/daily.js';
 import { CATEGORIES } from '../logic/exercises.js';
 import { refreshGrid, getExercises, exerciseCard, segmented, groupedGrid, replayCascade, LABELS } from './exercises.js';
@@ -57,7 +56,7 @@ export async function render(c) {
   stopRest();
 
   const [remind, all] = await Promise.all([backupDue(workouts), getExercises()]);
-  const cats = new Map(all.map(e => [e.id, e.category]));
+  const cats = new Map(all.filter(e => validCat(e.category)).map(e => [e.id, e.category]));
   const since = lastTrained(workouts, id => cats.get(id) ?? dailyCategory(id));
   const longest = Math.max(...Object.values(since).map(n => n ?? Infinity));
   c.innerHTML = `
@@ -71,7 +70,6 @@ export async function render(c) {
     </button>
     ${workouts.length ? `<div class="since">${CATEGORIES.map(k => `<div class="glass ${(since[k] ?? Infinity) === longest && longest > 0 ? 'longest' : ''}"><b>${LABELS[k]}</b><span>${agoText(since[k])}</span></div>`).join('')}</div>` : ''}
     <div data-daily></div>
-    <div data-body-slot style="margin-top:14px"></div>
     <h3 class="list-title">Povijest</h3>
     ${workouts.length ? '' : '<div class="empty-state glass"><strong>Još nema treninga</strong>Završeni treninzi pojavit će se ovdje.</div>'}
     <div class="list">${workouts.map((w, i) => `
@@ -81,7 +79,6 @@ export async function render(c) {
         <span class="row-sub">${w.duration > 0 ? `${formatMinutes(w.duration)} · ` : ''}${w.entries.length} vj.</span>
       </button>`).join('')}</div>`;
   renderDaily(c.querySelector('[data-daily]'));
-  renderBody(c.querySelector('[data-body-slot]'), { compact: true });
   const hideReminder = () => c.querySelector('.backup-card')?.remove();
   c.querySelector('[data-later]')?.addEventListener('click', () => { snoozeBackup(); hideReminder(); toast('Podsjetit ću te za tjedan dana'); });
   c.querySelector('[data-backup-now]')?.addEventListener('click', async () => { if (await makeBackup()) { hideReminder(); toast('Backup napravljen'); } });
@@ -154,13 +151,11 @@ async function fillGrid(c, active, animate = false) {
   const [all, workouts] = await Promise.all([getExercises(), db.getAll('workouts')]);
   const el = c.querySelector('.groups');
   if (animate) replayCascade(el);
-  const tip = holdTip(all, workouts);
   const extra = dailyAsExercises(loadDaily(), dayKey()).filter(e => e.category === category);
   const groups = groupExercises(all, category).map(g => (g.group === 'Držanje' ? { ...g, group: 'Držanje – za kraj treninga' } : g));
   if (extra.length) groups.unshift({ group: 'Iz dnevnog izazova', items: extra });
   groupedGrid(el, groups, (ex, i) => {
     const { card, pill } = exerciseCard(ex, i);
-    if (ex.id === tip) card.classList.add('tip');
     const paint = () => {
       const entry = active.entries.find(e => e.exerciseId === ex.id);
       const n = entry ? doneSets(entry) : 0;
@@ -175,13 +170,6 @@ async function fillGrid(c, active, animate = false) {
     pill.addEventListener('click', open);
     return card;
   });
-}
-
-/** Prijedlog vježbe za držanje: ona koja se u ovoj skupini najduže nije radila. */
-function holdTip(all, workouts) {
-  const last = id => workouts.reduce((d, w) => (w.date > d && w.entries.some(e => e.exerciseId === id) ? w.date : d), '');
-  return all.filter(e => e.group === 'Držanje' && e.category === category)
-    .sort((a, b) => last(a.id).localeCompare(last(b.id)))[0]?.id;
 }
 
 /** Ploča za upis serija jedne vježbe. */
@@ -199,44 +187,23 @@ async function openSets(ex, active, workouts, onChange) {
   const touch = () => { active.lastAt = Date.now(); saveActive(active); }; // za trajanje ako se zaboravi "Završi"
   const box = document.createElement('div');
   box.className = 'sets-sheet';
-  let cur = 0; // serija koja je u biraču
-  const picker = setPicker((k, text) => {
-    const inp = box.querySelector(`input[data-s="${cur}"][data-k="${k}"]`);
-    if (!inp || inp.value === text) return;
-    inp.value = text;
-    inp.dispatchEvent(new Event('input'));
-  });
-  /** Broj koji birač nudi dok ponavljanja nisu upisana: cilj izazova, prošli put ili 10. */
-  const guess = si => snapReps(ex.target ?? last?.sets[si]?.reps ?? last?.sets.at(-1)?.reps ?? (ex.unit ? 30 : 10), ex.unit);
-  const showSet = () => {
-    const s = entry.sets[cur];
-    picker.show({ ...s, reps: String(s.reps).trim() || guess(cur) }, cur + 1);
-  };
-  const select = si => {
-    cur = si;
-    box.querySelectorAll('.set-grid .field').forEach(i => { i.classList.toggle('sel', Number(i.dataset.s) === si); i.classList.remove('cell'); });
-    picker.el.hidden = !entry.sets.length;
-    if (!entry.sets.length) return;
-    showSet();
-    const grid = box.querySelector('.set-grid'), row = box.querySelector(`[data-tick="${si}"]`);
-    const a = grid.getBoundingClientRect(), b = row.getBoundingClientRect();
-    if (b.bottom > a.bottom) grid.scrollTop += b.bottom - a.bottom + 4; else if (b.top < a.top) grid.scrollTop -= a.top - b.top + 4;
-  };
+  /** Ponavljanja koja vrijede dok se ništa ne upiše (blijedi broj): cilj izazova ili prošli put. */
+  const guess = si => ex.target ?? last?.sets[si]?.reps ?? last?.sets.at(-1)?.reps ?? null;
 
   /** ✓ = serija odrađena: broji se, provjeri rekord i pokreni odmor. Ponovni dodir poništava. */
   const tickSet = (si, mark) => {
     const s = entry.sets[si];
     if (s.done) { s.done = false; s.planned = true; }
     else {
-      if (String(s.reps).trim() === '') { // bez upisa vrijedi broj koji birač pokazuje
-        s.reps = guess(si);
+      if (guess(si) && String(s.reps).trim() === '') {
+        s.reps = String(guess(si));
         box.querySelector(`input[data-s="${si}"][data-k="reps"]`).value = s.reps;
       }
-      const problem = setProblem(s);
+      const problem = String(s.reps).trim() === '' ? 'reps' : setProblem(s);
       if (problem) {
         const inp = box.querySelector(`input[data-s="${si}"][data-k="${problem}"]`);
-        inp.classList.add('invalid'); select(si);
-        toast(problem === 'reps' ? 'Provjeri ponavljanja' : 'Provjeri kilažu');
+        inp.classList.add('invalid'); inp.focus();
+        toast(problem === 'reps' ? (ex.unit ? 'Upiši sekunde' : 'Upiši ponavljanja') : 'Provjeri kilažu');
         return;
       }
       s.done = true; s.planned = false;
@@ -247,11 +214,9 @@ async function openSets(ex, active, workouts, onChange) {
       beginRest();
     }
     mark(si); touch(); onChange();
-    const next = s.done ? entry.sets.findIndex((x, i) => i > si && !x.done) : si;
-    select(next < 0 ? si : next);
   };
 
-  const draw = (at = Math.max(0, entry.sets.findIndex(s => !s.done))) => {
+  const draw = toLast => {
     const up = last && suggestKg(last.sets, metaOf(ex.id).goal);
     box.innerHTML = `
       <h3>${escapeHtml(ex.name)}</h3>
@@ -265,12 +230,11 @@ async function openSets(ex, active, workouts, onChange) {
       <div class="set-grid"><span>#</span><span>${ex.unit === 's' ? 'Sekunde' : 'Ponavljanja'}</span><span>kg</span><span>✓</span><span></span>
       ${entry.sets.map((s, si) => `
         <span class="set-no">${si + 1}</span>
-        <input class="field glass" inputmode="numeric" data-s="${si}" data-k="reps" aria-label="Ponavljanja, ${si + 1}. serija" value="${escapeHtml(s.reps)}" placeholder="${guess(si)}">
+        <input class="field glass" inputmode="numeric" data-s="${si}" data-k="reps" aria-label="Ponavljanja, ${si + 1}. serija" value="${escapeHtml(s.reps)}" placeholder="${guess(si) ?? 0}">
         <input class="field glass" inputmode="decimal" data-s="${si}" data-k="kg" aria-label="Kilaža, ${si + 1}. serija" value="${escapeHtml(s.kg)}" placeholder="—">
         <button class="set-check press" data-tick="${si}" aria-label="${si + 1}. serija odrađena"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
         <button class="x press" data-rm="${si}" aria-label="Makni seriju">×</button>`).join('')}
       </div>
-      <div data-picker></div>
       <div class="row-btns">
         <button class="btn ghost glass press" data-add>+ Serija</button>
         <button class="btn primary press" data-done>Gotovo</button>
@@ -295,27 +259,25 @@ async function openSets(ex, active, workouts, onChange) {
       if (!had && doneSets(entry)) haptic(12);
       touch();
       onChange();
-      if (document.activeElement === inp && Number(inp.dataset.s) === cur) showSet(); // upis tipkovnicom
     }));
-    box.querySelector('[data-picker]').append(picker.el);
-    box.querySelectorAll('.set-grid input').forEach(i => bindCell(i, () => select(Number(i.dataset.s))));
+    box.querySelectorAll('.set-grid input').forEach(i => i.addEventListener('focus', () => i.select())); // novi broj odmah zamijeni stari
     box.querySelectorAll('[data-tick]').forEach(b => b.addEventListener('click', () => tickSet(Number(b.dataset.tick), mark)));
     const fillWith = sets => { entry.sets = sets; haptic(); saveActive(active); onChange(); draw(); };
     box.querySelector('[data-fill]')?.addEventListener('click', () => fillWith(fillFromLast(last.sets)));
     box.querySelector('[data-fill-up]')?.addEventListener('click', () => fillWith(fillSuggested(last.sets, metaOf(ex.id).goal, up)));
-    box.querySelector('[data-meta]').addEventListener('click', () => metaForm(box, ex, () => draw(cur)));
+    box.querySelector('[data-meta]').addEventListener('click', () => metaForm(box, ex, () => draw()));
     box.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => {
       entry.sets.splice(Number(b.dataset.rm), 1);
-      saveActive(active); onChange(); draw(Math.max(0, Math.min(cur, entry.sets.length - 1)));
+      saveActive(active); onChange(); draw();
     }));
     box.querySelector('[data-add]').addEventListener('click', () => {
       const prev = entry.sets.at(-1);
       entry.sets.push({ reps: prev?.reps ?? '', kg: prev ? prev.kg : kgText(work.start), ...unit, ...(prev?.planned && { planned: true }) });
       haptic();
-      saveActive(active); onChange(); draw(entry.sets.length - 1);
+      saveActive(active); onChange(); draw(true);
     });
     box.querySelector('[data-done]').addEventListener('click', () => sheet.close());
-    if (box.isConnected) select(at);
+    if (toLast) { const grid = box.querySelector('.set-grid'); grid.scrollTop = grid.scrollHeight; }
   };
   draw();
   const sheet = openSheet(box, {
@@ -327,7 +289,6 @@ async function openSets(ex, active, workouts, onChange) {
       onChange();
     },
   });
-  select(Math.max(0, entry.sets.findIndex(s => !s.done)));
 }
 
 async function finish(c, active) {

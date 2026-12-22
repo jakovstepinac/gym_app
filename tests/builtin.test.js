@@ -7,20 +7,20 @@ import { normalizeName, CATEGORIES, GROUPS } from '../js/logic/exercises.js';
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-test('38 exercises with unique ids and names', () => {
-  assert.equal(BUILTIN_EXERCISES.length, 38);
-  assert.equal(new Set(BUILTIN_EXERCISES.map(e => e.id)).size, 38);
-  assert.equal(new Set(BUILTIN_EXERCISES.map(e => normalizeName(e.name))).size, 38);
+test('43 exercises with unique ids and names', () => {
+  assert.equal(BUILTIN_EXERCISES.length, 43);
+  assert.equal(new Set(BUILTIN_EXERCISES.map(e => e.id)).size, 43);
+  assert.equal(new Set(BUILTIN_EXERCISES.map(e => normalizeName(e.name))).size, 43);
 });
 
 test('counts per category', () => {
   const n = c => BUILTIN_EXERCISES.filter(e => e.category === c).length;
-  assert.deepEqual([n('legs'), n('push'), n('pull')], [11, 11, 16]);
+  assert.deepEqual([n('legs'), n('push'), n('pull'), n('home')], [9, 9, 15, 10]);
 });
 
 test('every exercise has valid category, group, kg and instructions', () => {
   for (const e of BUILTIN_EXERCISES) {
-    assert.ok(CATEGORIES.includes(e.category), e.id);
+    assert.ok([...CATEGORIES, 'home'].includes(e.category), e.id);
     assert.ok(GROUPS[e.category].includes(e.group), `${e.id}: ${e.group}`);
     assert.ok(e.kg === null || (typeof e.kg === 'number' && e.kg > 0), e.id);
     assert.ok(e.instructions.length > 20, e.id);

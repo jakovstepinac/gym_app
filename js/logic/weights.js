@@ -1,5 +1,8 @@
 export const MAX_KG = 1000;
 
+/** Kilaža kao tekst za polje: 22.5 -> '22,5'. */
+export const kgText = kg => (kg == null ? '' : String(kg).replace('.', ','));
+
 export function parseKg(text) {
   // prihvaća "60", "62,5", "60,", ",5", "60 kg"; najviše 1000 kg
   const s = String(text ?? '').trim().replace(/\s*kg$/i, '').replace(',', '.');

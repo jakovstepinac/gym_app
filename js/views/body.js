@@ -13,8 +13,7 @@ export function loadBody() {
 const save = list => localStorage.setItem(BODY_KEY, JSON.stringify(list));
 const fmt = key => key.split('-').reverse().map(Number).join('. ') + '.';
 
-/** compact = samo zadnja težina i gumb (ekran Trening). */
-export function renderBody(el, { compact } = {}) {
+export function renderBody(el) {
   const list = loadBody(), now = list.at(-1);
   const diff = now ? Math.round((now.kg - list[0].kg) * 100) / 100 : 0;
   el.innerHTML = `
@@ -22,12 +21,12 @@ export function renderBody(el, { compact } = {}) {
       <h3>Tjelesna težina</h3>
       <div class="weight-row"><strong>${now ? formatKg(now.kg) : '—'}</strong><button class="weight-pill glass press has" data-body>Upiši</button></div>
       <p class="muted">${!now ? 'Upiši težinu i prati je uz slike.' : list.length > 1 ? `${diff > 0 ? '+' : ''}${formatKg(diff).replace('-', '−')} od ${fmt(list[0].date)}` : `Upisano ${fmt(now.date)}`}</p>
-      ${list.length > 1 && !compact ? chartSvg(list) : ''}
+      ${list.length > 1 ? chartSvg(list) : ''}
     </section>`;
-  el.querySelector('[data-body]').addEventListener('click', () => openBody(el, compact));
+  el.querySelector('[data-body]').addEventListener('click', () => openBody(el));
 }
 
-function openBody(el, compact) {
+function openBody(el) {
   const box = document.createElement('div');
   const draw = () => {
     const list = loadBody();
@@ -51,12 +50,12 @@ function openBody(el, compact) {
       input.classList.toggle('invalid', kg == null);
       if (kg == null) { toast('Upiši težinu između 20 i 400 kg'); return; }
       save(setBody(loadBody(), dayKey(), kg));
-      sheet.close(); renderBody(el, { compact });
+      sheet.close(); renderBody(el);
     });
     box.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
       if (!await confirmDialog('Obrisati ovaj upis težine?', { ok: 'Obriši', danger: true })) return;
       save(loadBody().filter(x => x.date !== b.dataset.del));
-      draw(); renderBody(el, { compact });
+      draw(); renderBody(el);
     }));
   };
   draw();

@@ -6,6 +6,7 @@ import { POSES } from '../anim/poses.js';
 import { drawStickman } from '../anim/stickman.js';
 import { openWeightSheet, loadWorking, paintPair } from './weight-sheet.js';
 import { openExerciseDetail } from './exercise-detail.js';
+import { openPosture } from './posture.js';
 import { openExerciseForm } from './exercise-form.js';
 
 export const LABELS = { push: 'PUSH', pull: 'PULL', legs: 'LEGS' };
@@ -93,7 +94,11 @@ async function kgMap(groups) {
 
 export async function render(c) {
   container = c;
-  c.replaceChildren(segmented(category, switchCategory), Object.assign(document.createElement('div'), { className: 'groups' }));
+  const home = document.createElement('button');
+  home.className = 'home-link press';
+  home.innerHTML = '<span>Držanje <small>vježbe za doma</small></span><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
+  home.addEventListener('click', openPosture);
+  c.replaceChildren(segmented(category, switchCategory), home, Object.assign(document.createElement('div'), { className: 'groups' }));
   await fillCategory();
 }
 

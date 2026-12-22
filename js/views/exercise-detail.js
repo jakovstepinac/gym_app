@@ -7,12 +7,12 @@ import { exerciseHistory, bestFromWorkouts } from '../logic/records.js';
 import { formatSets } from '../logic/workouts.js';
 import { openWeightSheet, getWeights, loadWorking, paintPair, escapeHtml } from './weight-sheet.js';
 import { openExerciseForm } from './exercise-form.js';
-import { openScreen, screenHead, isScreenOpen } from './screen.js';
+import { openScreen, screenHead, screenCount } from './screen.js';
 import { confirmDialog, toast } from './dialog.js';
 import { openSheet } from './sheet.js';
 import { metaButton, metaForm, saveMeta } from './meta.js';
 
-const LABELS = { push: 'PUSH', pull: 'PULL', legs: 'LEGS' };
+const LABELS = { push: 'PUSH', pull: 'PULL', legs: 'LEGS', home: 'DOMA' };
 
 export async function deleteUserExercise(id) {
   await db.deleteByIndex('weights', 'exerciseId', id);
@@ -24,8 +24,8 @@ const fmtDate = iso => new Date(iso).toLocaleDateString('hr-HR', { day: '2-digit
 
 /** Ekran vježbe koji izlazi zdesna. onClose se zove kad se zatvori (osvježi mrežu). */
 let opening = false;
-export async function openExerciseDetail(ex, { onClose } = {}) {
-  if (opening || isScreenOpen()) return; // brzi dvostruki dodir = jedan ekran
+export async function openExerciseDetail(ex, { onClose, stacked } = {}) {
+  if (opening || screenCount() > (stacked ? 1 : 0)) return; // brzi dvostruki dodir = jedan ekran
   opening = true;
   let weights, workouts;
   try { [weights, workouts] = await Promise.all([getWeights(ex.id), db.getAll('workouts')]); } finally { opening = false; }
@@ -39,7 +39,7 @@ export async function openExerciseDetail(ex, { onClose } = {}) {
     ${screenHead(escapeHtml(ex.name), tag)}
     <article class="detail glass">
       <div class="stage">${anim ? '<svg></svg>' : '<div class="no-anim">bez animacije</div>'}</div>
-      <div class="section">
+      <div class="section" ${ex.category === 'home' && ex.group !== 'Bučice' ? 'hidden' : ''}>
         <h3>Moje težine</h3>
         <div class="weight-row">
           <button class="weight-pill glass press"></button>

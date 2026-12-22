@@ -1,9 +1,8 @@
 import { db } from '../db.js';
-import { parseKg, formatKg } from '../logic/weights.js';
+import { parseKg, formatKg, kgText } from '../logic/weights.js';
 import { workingWeights } from '../logic/working.js';
 import { metaOf, saveMeta } from './meta.js';
 import { openSheet } from './sheet.js';
-import { pairPicker, kgText } from './picker.js';
 
 export async function getWeights(exerciseId) {
   return db.getAllByIndex('weights', 'exerciseId', exerciseId);
@@ -39,20 +38,18 @@ export async function openWeightSheet(exercise) {
     box.innerHTML = `
       <h3>${escapeHtml(exercise.name)}</h3>
       <div class="pair-edit">${[['start', 'Početna'], ['max', 'Max']].map(([k, label]) => `
-        <div><label>${label}
+        <div><label>${label} (kg)
           <input class="kg-input glass" data-k="${k}" inputmode="decimal" autocomplete="off" value="${kgText(before[k])}" placeholder="0"></label></div>`).join('')}
       </div>
-      <div data-picker></div>
       <p class="sheet-note pair-note">Obje se same promijene nakon treninga: početna je prva serija, max najteža.</p>
       <div class="error"></div>
       <div class="row-btns" style="margin-top:4px"><button class="btn primary press" data-save>Spremi</button></div>`;
     const err = box.querySelector('.error');
     const input = Object.fromEntries([...box.querySelectorAll('input')].map(i => [i.dataset.k, i]));
     const clear = () => { Object.values(input).forEach(i => i.classList.remove('invalid')); err.textContent = ''; };
-    const picker = pairPicker((k, text) => { input[k].value = text; clear(); });
-    box.querySelector('[data-picker]').append(picker.el);
     for (const k of ['start', 'max']) {
-      input[k].addEventListener('input', () => { clear(); if (parseKg(input[k].value) != null) picker.set(k, input[k].value); });
+      input[k].addEventListener('input', clear);
+      input[k].addEventListener('focus', () => input[k].select());
     }
     const save = async () => {
       const read = k => (input[k].value.trim() === '' && before[k] == null ? null : parseKg(input[k].value) ?? undefined);
@@ -68,7 +65,6 @@ export async function openWeightSheet(exercise) {
     box.querySelector('[data-save]').addEventListener('click', save);
     box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) save(); });
     const sheet = openSheet(box, { onClose: () => resolve(saved) });
-    for (const k of ['start', 'max']) picker.set(k, kgText(before[k]));
   });
 }
 

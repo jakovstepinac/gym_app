@@ -66,6 +66,11 @@ const curlUp = { lh: [54, 34], rh: [55, 34] };
 const cableColumn = [...tower(76), circ(73, 90, 2.2)];
 const wristA = { hip: [38, 62], t: -68, lh: [60, 58], rh: [61, 58], lf: [56, 92], rf: [57, 92], ha: 55 };
 
+// švedske ljestve sprijeda i sa strane
+const barsFront = [line(30, 3, 30, 94), line(70, 3, 70, 94), ...[8, 19, 30, 41, 52, 63, 74, 85].map(y => line(30, y, 70, y, 'thin'))];
+const barsSide = x => [line(x, 3, x, 94), ...[8, 20, 32, 44, 55, 66, 77, 88].map(y => circ(x - 4, y, 1.6))];
+const hang = { hip: [50, 60.6], t: -90, lh: [42, 8], rh: [58, 8], lf: [47, 92], rf: [53, 92] };
+const rowHome = { hip: [38, 60], t: -22, lh: [82, 66], rh: [63, 77], lf: [32, 93], rf: [46, 93] };
 const quad = { hip: [38, 75], t: -20, lh: [62, 93], rh: [63, 93], lf: [20, 93], rf: [21, 93], arch: 0, hd: 0 }; // na sve četiri
 
 export const POSES = {
@@ -336,6 +341,34 @@ export const POSES = {
       { hip: [43, 88.5], t: -20, lh: [82, 93], rh: [69, 53], lf: [8, 92], rf: [9, 92] },
       { hip: [43.2, 84.6], t: -12, lh: [82, 93], rh: [69, 52], lf: [8, 92], rf: [9, 92] },
     ],
+  },
+  'vis-ljestve': {
+    bend: FRONT, front: true, machine: barsFront,
+    parts: [{ type: 'grip', at: ['lHand', 'rHand'], front: true }],
+    frames: [same(hang, { hip: [49.4, 60.4], lf: [45.4, 92], rf: [51.4, 92], t: -88.8 }), same(hang, { hip: [50.6, 60.4], lf: [48.6, 92], rf: [54.6, 92], t: -91.2 })],
+  },
+  'lopatice-vis': {
+    bend: FRONT, front: true, machine: barsFront,
+    parts: [{ type: 'grip', at: ['lHand', 'rHand'], front: true }],
+    frames: [hang, same(hang, { hip: [50, 58.2], lf: [47, 89.6], rf: [53, 89.6] })],
+  },
+  'istezanje-ljestve': {
+    bend: SIDE, machine: barsSide(84),
+    parts: [{ type: 'grip', at: ['rHand'], front: true }],
+    frames: [
+      { hip: [56, 60], t: -80, lh: [80, 55], rh: [80, 55], lf: [42, 93], rf: [43, 93] },
+      { hip: [28, 60], t: -8, lh: [80, 55], rh: [80, 55], lf: [42, 93], rf: [43, 93] },
+    ],
+  },
+  'y-podizanje': {
+    bend: FRONT, front: true,
+    parts: [{ type: 'db', at: ['lHand', 'rHand'], front: true }],
+    frames: [latA, same(latA, { lh: [31, 13], rh: [69, 13] })],
+  },
+  'veslanje-bucicom': {
+    bend: { ...SIDE, la: 1, ra: 1 }, machine: barsSide(86),
+    parts: [{ type: 'db', at: ['rHand'], front: true }],
+    frames: [rowHome, same(rowHome, { rh: [48, 60] })],
   },
   // ===== Dnevni izazov (doma, bez sprava) =====
   // sklek: tijelo ravno, okreće se oko stopala; šake ostaju na podu
