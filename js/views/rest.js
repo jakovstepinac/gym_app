@@ -2,10 +2,11 @@
 import { startRest, restLeft, extendRest, normalizeRest, normalizeRestSecs } from '../logic/rest.js';
 import { formatSeconds } from '../logic/daily.js';
 import { haptic } from '../motion.js';
-import { primeSound, ping, schedulePing, cancelPing, pingStarted, screenOffPing } from '../sound.js';
+import { primeSound, ping, schedulePing, cancelPing, pingStarted, darkRest } from '../sound.js';
 
 const KEY = 'rest', SECS_KEY = 'restSecs';
-let rest = null, bar = null, tick = null, lock = null, announced = false, pinged = false, dark = false; // dark = ekran se smije ugasiti
+let rest = null, bar = null, tick = null, lock = null, announced = false, pinged = false;
+let veil = null, touched = 0; // veil = crni zastor; pali se nakon 8 s bez dodira
 
 export const restSecs = () => normalizeRestSecs(localStorage.getItem(SECS_KEY));
 export const setRestSecs = n => localStorage.setItem(SECS_KEY, String(n));
@@ -31,6 +32,7 @@ export function stopRest() {
   localStorage.removeItem(KEY);
   releaseScreen();
   cancelPing();
+  hideVeil();
   if (!bar) return;
   const old = bar;
   bar = null;
@@ -40,7 +42,8 @@ export function stopRest() {
 
 function show(next) {
   rest = next;
-  announced = pinged = dark = false;
+  announced = pinged = false;
+  touched = Date.now();
   localStorage.setItem(KEY, JSON.stringify(rest));
   if (!bar) {
     bar = document.createElement('div');
@@ -60,19 +63,33 @@ function show(next) {
   if (rest && restLeft(rest)) alarm(rest);
 }
 
-/** Ton se zakaže unaprijed. Uz ping s ugašenim ekranom ekran se ne drži upaljen; ako zvuk ne krene, drži se. */
-async function alarm(mine) {
-  const awake = screenOffPing();
-  const ok = await schedulePing((mine.endsAt - Date.now()) / 1000, { awake });
-  if (rest !== mine) return;
-  dark = ok && awake;
-  if (dark) releaseScreen(); else keepScreenOn();
+/** Ton se zakaže unaprijed, a ekran ostaje budan do kraja odmora. */
+function alarm(mine) {
+  schedulePing((mine.endsAt - Date.now()) / 1000, { awake: darkRest() });
+  keepScreenOn();
 }
+
+const typing = () => !!document.activeElement?.matches('input, textarea');
+function paintVeil(left) {
+  const on = left > 2 && darkRest() && !typing() && document.visibilityState === 'visible' && Date.now() - touched > 8000;
+  if (!on) { hideVeil(); return; }
+  if (!veil) {
+    veil = document.createElement('button');
+    veil.className = 'rest-veil';
+    veil.setAttribute('aria-label', 'Vrati ekran');
+    veil.addEventListener('click', () => { touched = Date.now(); hideVeil(); });
+    document.body.append(veil);
+  }
+  veil.textContent = formatSeconds(left);
+}
+function hideVeil() { veil?.remove(); veil = null; }
+for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, e => { if (e.target !== veil) touched = Date.now(); }, true);
 
 function paint() {
   if (!rest) return;
   if (!normalizeRest(rest)) { stopRest(); return; } // istekao davno
   const left = restLeft(rest);
+  paintVeil(left);
   bar.classList.toggle('over', !left);
   bar.querySelector('[data-label]').textContent = left ? 'Odmor' : 'Odmor gotov';
   bar.querySelector('[data-left]').textContent = left ? formatSeconds(left) : 'Kreni!';
@@ -95,7 +112,7 @@ async function keepScreenOn() {
   try {
     const got = await navigator.wakeLock?.request('screen');
     if (!got) return;
-    if (!rest || announced || lock || dark) { got.release().catch(() => {}); return; }
+    if (!rest || announced || lock) { got.release().catch(() => {}); return; }
     lock = got;
     got.addEventListener('release', () => { if (lock === got) lock = null; });
   } catch {} // npr. štednja baterije
@@ -105,5 +122,5 @@ function releaseScreen() { lock?.release().catch(() => {}); lock = null; }
 document.addEventListener('visibilitychange', () => {
   if (!rest || document.visibilityState !== 'visible') return;
   paint();
-  if (rest && !announced && !dark) keepScreenOn();
+  if (rest && !announced) keepScreenOn();
 });

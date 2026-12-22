@@ -10,7 +10,7 @@ import { REST_OPTIONS } from '../logic/rest.js';
 import { restSecs, setRestSecs } from './rest.js';
 import { loadPosture, savePosture } from './posture-store.js';
 import { haptic } from '../motion.js';
-import { screenOffPing, setScreenOffPing, ping, schedulePing } from '../sound.js';
+import { darkRest, setDarkRest, ping } from '../sound.js';
 
 const ACTIVE = 'activeWorkout';
 const readActive = () => { try { return JSON.parse(localStorage.getItem(ACTIVE) ?? 'null'); } catch { return null; } };
@@ -54,7 +54,7 @@ export async function render(c) {
       <h3>Odmor između serija</h3>
       <p>Kreće kad na seriji dodirneš ✓.</p>
       <div class="chips">${REST_OPTIONS.map(n => `<button class="chip press" data-rest="${n}">${n ? `${n} s` : 'Isklj.'}</button>`).join('')}</div>
-      <div class="target-row ping-row"><button class="set-check press" data-bgping aria-label="Ping s ugašenim ekranom"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><span>Ping s ugašenim ekranom (proba)<small>štedi bateriju, glazba svira dalje</small></span></div>
+      <div class="target-row ping-row"><button class="set-check press" data-bgping aria-label="Zatamni ekran za vrijeme odmora"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><span>Zatamni ekran za vrijeme odmora<small>štedi bateriju, a ping se čuje; nemoj sam gasiti ekran</small></span></div>
       <button class="btn ghost glass press" data-pingtest style="width:100%">Isprobaj ping</button>
     </section>
     <section class="settings glass">
@@ -82,14 +82,12 @@ export async function render(c) {
   chips.forEach(b => b.addEventListener('click', () => { setRestSecs(b.dataset.rest); haptic(); paintRest(); }));
   const bg = c.querySelector('[data-bgping]'), testBtn = c.querySelector('[data-pingtest]');
   const paintBg = () => {
-    bg.classList.toggle('on', screenOffPing()); bg.setAttribute('aria-pressed', String(screenOffPing()));
-    testBtn.textContent = screenOffPing() ? 'Isprobaj: ugasi ekran, ping za 20 s' : 'Isprobaj ping';
+    bg.classList.toggle('on', darkRest()); bg.setAttribute('aria-pressed', String(darkRest()));
   };
   paintBg();
-  bg.addEventListener('click', () => { setScreenOffPing(!screenOffPing()); haptic(); paintBg(); });
+  bg.addEventListener('click', () => { setDarkRest(!darkRest()); haptic(); paintBg(); });
   testBtn.addEventListener('click', async () => {
-    if (!screenOffPing()) { ping(); return; }
-    toast(await schedulePing(20, { awake: true }) ? 'Ugasi ekran – ping za 20 s' : 'Zvuk nije krenuo');
+    toast(await ping() ? 'Ping pušten. Ako ga ne čuješ, pojačaj glasnoću medija.' : 'Zvuk nije krenuo – zatvori i ponovno otvori aplikaciju');
   });
   c.querySelector('[data-export]')?.addEventListener('click', () =>
     shareOrDownload(`gym-vjezbe-${today()}.txt`, exportUserExercises(missing), 'text/plain'));

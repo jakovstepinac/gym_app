@@ -462,3 +462,6 @@ body:has(.rest-bar) .screen { padding-bottom: calc(var(--safe-b) + 190px); }
 }
 :is(.screen-head h2, .sheet h3, .card .name, .edit-list h4, .dialog p, .toast, .history li > span:first-child, .g-name) { overflow-wrap: anywhere; }
 @media (max-width: 340px) { .card .weight-pill.pair { gap: 5px; padding-inline: 7px; font-size: 12px; } .card .weight-pill.pair span + span { padding-left: 5px; } }
+
+/* crni zastor za odmora: ekran ostaje budan da se čuje ping, a crno na OLED-u gotovo ne troši */
+.rest-veil { position: fixed; inset: 0; z-index: 200; background: #000; color: #55555c; font-size: 44px; font-weight: 800; font-variant-numeric: tabular-nums; }
