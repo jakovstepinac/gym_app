@@ -36,7 +36,7 @@ export function openSheet(contentEl, { onClose } = {}) {
   // povlačenje prema dolje
   let startY = null, dy = 0;
   sheet.addEventListener('pointerdown', e => {
-    if (e.target.closest('input, textarea, button, label, .pick-list, .sheet-scroll, .wheel')) return;
+    if (e.target.closest('input, textarea, button, label, .pick-list, .sheet-scroll, .picker')) return;
     startY = e.clientY; dy = 0; sheet.style.transition = 'none';
   });
   function onMove(e) {

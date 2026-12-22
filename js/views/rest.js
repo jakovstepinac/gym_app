@@ -2,18 +2,19 @@
 import { startRest, restLeft, extendRest, normalizeRest, normalizeRestSecs } from '../logic/rest.js';
 import { formatSeconds } from '../logic/daily.js';
 import { haptic } from '../motion.js';
-import { primeSound, ping, screenOffPing, startTrack, stopTrack, trackPlaying } from '../sound.js';
+import { primeSound, ping, schedulePing, cancelPing, pingStarted, screenOffPing } from '../sound.js';
 
 const KEY = 'rest', SECS_KEY = 'restSecs';
-let rest = null, bar = null, tick = null, lock = null, announced = false, pinged = false;
+let rest = null, bar = null, tick = null, lock = null, announced = false, pinged = false, dark = false; // dark = ekran se smije ugasiti
 
 export const restSecs = () => normalizeRestSecs(localStorage.getItem(SECS_KEY));
 export const setRestSecs = n => localStorage.setItem(SECS_KEY, String(n));
 
 export function beginRest() {
   const secs = restSecs();
+  if (!secs) return;
   primeSound();
-  if (secs) show(startRest(secs));
+  show(startRest(secs));
 }
 
 /** Nastavi odmor koji je tekao prije zatvaranja aplikacije. */
@@ -29,7 +30,7 @@ export function stopRest() {
   tick = rest = null;
   localStorage.removeItem(KEY);
   releaseScreen();
-  stopTrack();
+  cancelPing();
   if (!bar) return;
   const old = bar;
   bar = null;
@@ -39,7 +40,7 @@ export function stopRest() {
 
 function show(next) {
   rest = next;
-  announced = pinged = false;
+  announced = pinged = dark = false;
   localStorage.setItem(KEY, JSON.stringify(rest));
   if (!bar) {
     bar = document.createElement('div');
@@ -59,10 +60,13 @@ function show(next) {
   if (rest && restLeft(rest)) alarm(rest);
 }
 
-/** Uz ping s ugašenim ekranom ekran se ne drži upaljen; ako zapis ne krene, vrijedi stari način. */
+/** Ton se zakaže unaprijed. Uz ping s ugašenim ekranom ekran se ne drži upaljen; ako zvuk ne krene, drži se. */
 async function alarm(mine) {
-  if (screenOffPing() && await startTrack((mine.endsAt - Date.now()) / 1000)) { releaseScreen(); return; }
-  if (rest === mine) keepScreenOn();
+  const awake = screenOffPing();
+  const ok = await schedulePing((mine.endsAt - Date.now()) / 1000, { awake });
+  if (rest !== mine) return;
+  dark = ok && awake;
+  if (dark) releaseScreen(); else keepScreenOn();
 }
 
 function paint() {
@@ -75,7 +79,7 @@ function paint() {
   bar.querySelector('[data-fill]').style.transform = `scaleX(${Math.min(1, left / rest.total)})`;
   if (!left && !pinged) {
     pinged = true;
-    if (!trackPlaying() && Date.now() - rest.endsAt < 5000) ping(); // zapis zapišti sam
+    if (!pingStarted()) { if (Date.now() - rest.endsAt < 5000) ping(); else cancelPing(); } // zakasnjeli ton samo zbunjuje
   }
   // vibracija radi samo dok je aplikacija na ekranu; inače se javi čim se vratiš
   if (left || announced || document.visibilityState !== 'visible') return;
@@ -91,7 +95,7 @@ async function keepScreenOn() {
   try {
     const got = await navigator.wakeLock?.request('screen');
     if (!got) return;
-    if (!rest || announced || lock || trackPlaying()) { got.release().catch(() => {}); return; }
+    if (!rest || announced || lock || dark) { got.release().catch(() => {}); return; }
     lock = got;
     got.addEventListener('release', () => { if (lock === got) lock = null; });
   } catch {} // npr. štednja baterije
@@ -101,5 +105,5 @@ function releaseScreen() { lock?.release().catch(() => {}); lock = null; }
 document.addEventListener('visibilitychange', () => {
   if (!rest || document.visibilityState !== 'visible') return;
   paint();
-  if (rest && !announced && !trackPlaying()) keepScreenOn();
+  if (rest && !announced && !dark) keepScreenOn();
 });
