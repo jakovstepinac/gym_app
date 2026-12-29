@@ -16,7 +16,7 @@ export function openScreen() {
   let closed = false;
   const closers = [];
   const release = backStack.push(() => close(true));
-  const entry = { close: () => close() };
+  const entry = { close: () => close(false, true) };
   open.push(entry);
   document.body.classList.add('screen-open');
   haptic();
@@ -24,13 +24,13 @@ export function openScreen() {
     el.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], { duration: 420, easing: IN });
   }
 
-  async function close(fromBack = false) {
+  async function close(fromBack = false, all = false) { // all = zatvara se sve (promjena taba)
     if (closed) return;
     closed = true;
     if (!fromBack) release();
     open.splice(open.indexOf(entry), 1);
     if (!open.length) document.body.classList.remove('screen-open');
-    closers.forEach(fn => fn());
+    closers.forEach(fn => fn(all));
     el.classList.add('closing');
     if (!reducedMotion()) {
       await el.animate([{ transform: 'none' }, { transform: 'translateX(100%)' }], { duration: 280, easing: OUT, fill: 'forwards' })

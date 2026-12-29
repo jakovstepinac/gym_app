@@ -1,6 +1,8 @@
 // Bilješka i cilj uz vježbu (npr. "sjedalo na 4", 3×10). Čuva se u localStorage, ide i u backup.
 import { normalizeMeta, parseGoal } from '../logic/goals.js';
 import { escapeHtml } from './weight-sheet.js';
+import { STEP } from '../logic/working.js';
+import { kgText } from '../logic/weights.js';
 import { toast } from './dialog.js';
 
 export const META_KEY = 'exMeta';
@@ -22,7 +24,7 @@ export function metaForm(box, ex, onDone) {
   const { note, goal } = metaOf(ex.id);
   box.innerHTML = `
     <h3>${escapeHtml(ex.name)}</h3>
-    <label class="target-row"><span>Cilj<small>serije × ${ex.unit === 's' ? 'sekunde' : 'ponavljanja'}; kad ga ispuniš, dobiješ prijedlog +2,5 kg</small></span></label>
+    <label class="target-row"><span>Cilj<small>serije × ${ex.unit === 's' ? 'sekunde' : 'ponavljanja'}; kad ga ispuniš, dobiješ prijedlog +${kgText(ex.step ?? STEP)} kg</small></span></label>
     <div class="goal-row">
       <input class="field glass" data-sets inputmode="numeric" aria-label="Cilj: broj serija" placeholder="3" value="${goal?.sets ?? ''}"><b>×</b>
       <input class="field glass" data-reps inputmode="numeric" aria-label="Cilj: ${ex.unit === 's' ? 'sekunde' : 'broj ponavljanja'}" placeholder="10" value="${goal?.reps ?? ''}">

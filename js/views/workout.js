@@ -1,5 +1,5 @@
 import { db } from '../db.js';
-import { groupExercises } from '../logic/exercises.js';
+import { groupExercises, stackVariants } from '../logic/exercises.js';
 import { lastResult, formatSets, cleanEntries, workoutDay, formatDuration, setProblem, invalidSets, plural, fillFromLast, countDone, countPlanned, workoutSeconds, formatMinutes } from '../logic/workouts.js';
 import { needsBackup } from '../logic/backup.js';
 import { beats, bestSet, bestFromWorkouts, newRecords } from '../logic/records.js';
@@ -11,7 +11,7 @@ import { openWorkout } from './workout-detail.js';
 import { loadBody } from './body.js';
 import { dailyAsExercises, dailyCategory, dayKey } from '../logic/daily.js';
 import { CATEGORIES } from '../logic/exercises.js';
-import { refreshGrid, getExercises, exerciseCard, segmented, groupedGrid, replayCascade, LABELS } from './exercises.js';
+import { refreshGrid, getExercises, exerciseCard, stackCard, stackText, openIsland, segmented, groupedGrid, replayCascade, LABELS } from './exercises.js';
 import { loadWorking, escapeHtml } from './weight-sheet.js';
 import { openSheet, single } from './sheet.js';
 import { confirmDialog, toast } from './dialog.js';
@@ -175,24 +175,32 @@ async function fillGrid(c, active, animate = false) {
   const extra = dailyAsExercises(loadDaily(), dayKey()).filter(e => e.category === category);
   const groups = groupExercises(all, category).map(g => (g.group === 'Držanje' ? { ...g, group: 'Držanje – za kraj treninga' } : g));
   if (extra.length) groups.unshift({ group: 'Iz dnevnog izazova', items: extra });
-  groupedGrid(el, groups, (ex, i) => {
-    const { card, pill } = exerciseCard(ex, i);
-    const paint = () => {
-      const entry = active.entries.find(e => e.exerciseId === ex.id);
-      const n = entry ? doneSets(entry) : 0;
-      card.classList.toggle('logged', n > 0);
-      const planned = entry ? countPlanned([entry]) : 0;
-      pill.className = `weight-pill glass press ${n || planned ? 'has' : 'empty'}`;
-      pill.textContent = planned ? `${n} od ${n + planned}` : n ? `${n} ${serija(n)}` : '+ Serija';
-    };
+  const paintSets = ({ card, pill }, exs, empty) => {
+    const entries = active.entries.filter(e => exs.some(x => x.id === e.exerciseId));
+    const n = entries.reduce((sum, e) => sum + doneSets(e), 0), planned = countPlanned(entries);
+    card.classList.toggle('logged', n > 0);
+    pill.className = `weight-pill glass press ${n || planned ? 'has' : 'empty'}`;
+    pill.textContent = planned ? `${n} od ${n + planned}` : n ? `${n} ${serija(n)}` : empty;
+  };
+  const setCard = (ex, i, stack) => { // stack = kartica iz koje je otvoren izbor
+    const made = exerciseCard(ex, i), { card, pill } = made;
+    const paint = () => { paintSets(made, [ex], '+ Serija'); stack?.paint(); };
     paint();
     const open = e => { e.stopPropagation(); openSets(ex, active, workouts, () => {
       paint(); updateSummary(c, active);
-      if (!card.isConnected) fillGridSoon(c, active);
+      if (!(stack?.card ?? card).isConnected) fillGridSoon(c, active);
     }); };
     card.addEventListener('click', open);
     pill.addEventListener('click', open);
     return card;
+  };
+  groupedGrid(el, stackVariants(groups), (item, i) => {
+    if (!item.variants) return setCard(item, i);
+    const made = stackCard(item, i);
+    const paint = () => paintSets(made, item.variants, stackText(item));
+    paint();
+    made.card.addEventListener('click', () => openIsland(item, (ex, k) => setCard(ex, k, { card: made.card, paint })));
+    return made.card;
   });
 }
 
@@ -200,7 +208,7 @@ async function fillGrid(c, active, animate = false) {
 const openSets = single(async (ex, active, workouts, onChange) => {
   let entry = active.entries.find(e => e.exerciseId === ex.id);
   const unit = ex.unit === 's' ? { unit: 's' } : {};
-  const work = await loadWorking(ex.id, workouts);
+  const work = await loadWorking(ex, workouts);
   entry = active.entries.find(e => e.exerciseId === ex.id); // dvostruki dodir dok se učitavalo
   if (!entry) {
     entry = { exerciseId: ex.id, name: ex.name, category: ex.category, sets: [{ reps: '', kg: kgText(work.start), ...unit }] };
@@ -241,7 +249,7 @@ const openSets = single(async (ex, active, workouts, onChange) => {
   };
 
   const draw = toLast => {
-    const up = last && suggestKg(last.sets, metaOf(ex.id).goal);
+    const up = last && suggestKg(last.sets, metaOf(ex.id).goal, ex.step);
     box.innerHTML = `
       <h3>${escapeHtml(ex.name)}</h3>
       ${work.max == null ? '' : `<div class="pair-info"><div><small>Počni s</small><b>${work.estimated ? '~' : ''}${formatKg(work.start)}</b></div><div><small>Max</small><b>${formatKg(work.max)}${work.reps ? ` × ${work.reps}` : ''}</b></div></div>`}

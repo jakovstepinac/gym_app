@@ -13,11 +13,11 @@ export async function saveWeight(exerciseId, kg) {
 }
 
 /** Početna i max težina vježbe (workouts se može predati ako je već učitan). */
-export async function loadWorking(exerciseId, workouts) {
-  return workingWeights(exerciseId, await getWeights(exerciseId), workouts ?? await db.getAll('workouts'), metaOf(exerciseId).start);
+export async function loadWorking({ id, step }, workouts) {
+  return workingWeights(id, await getWeights(id), workouts ?? await db.getAll('workouts'), metaOf(id).start, step);
 }
 
-/** Pilula s dvije težine. "~" = početna je procjena dok nema treninga. */
+/** Pilula s dvije težine. "~" = gruba procjena dok nema treninga. */
 export function paintPair(pill, w) {
   const has = w.start != null || w.max != null;
   pill.classList.add('pair');
@@ -31,7 +31,7 @@ export function paintPair(pill, w) {
 
 /** Uređivanje obje težine. Vraća true ako je nešto spremljeno. */
 export const openWeightSheet = single(async exercise => {
-  const before = await loadWorking(exercise.id);
+  const before = await loadWorking(exercise);
   return new Promise(resolve => {
     let saved = false;
     const box = document.createElement('div');
@@ -41,7 +41,7 @@ export const openWeightSheet = single(async exercise => {
         <div><label>${label} (kg)
           <input class="kg-input glass" data-k="${k}" inputmode="decimal" autocomplete="off" value="${kgText(before[k])}" placeholder="0"></label></div>`).join('')}
       </div>
-      <p class="sheet-note pair-note">Obje se same promijene nakon treninga: početna je prva serija, max najteža.</p>
+      <p class="sheet-note pair-note">Obje se same promijene nakon treninga. Max je najteža serija, a početna se računa: oko 10 ponavljanja i još 3 u rezervi.</p>
       <div class="error"></div>
       <div class="row-btns" style="margin-top:4px"><button class="btn primary press" data-save>Spremi</button></div>`;
     const err = box.querySelector('.error');
@@ -57,7 +57,7 @@ export const openWeightSheet = single(async exercise => {
       const fail = (k, text) => { input[k].classList.add('invalid'); err.textContent = text; };
       if (start === undefined) return fail('start', 'Neispravna početna težina');
       if (max === undefined || (max === null && start !== null)) return fail('max', 'Upiši ispravan max');
-      const guess = before.estimated && start === before.start; // nedirnuta procjena prati novi max
+      const guess = !before.typed && start === before.start; // nedirnuta izračunata početna prati novi max
       if (!guess && start !== null && start > max) return fail('start', 'Početna ne može biti veća od max');
       if (max !== null && max !== before.max) { await saveWeight(exercise.id, max); saved = true; }
       if (start !== null && start !== before.start) { saveMeta(exercise.id, { ...metaOf(exercise.id), start: { kg: start, date: new Date().toISOString() } }); saved = true; }

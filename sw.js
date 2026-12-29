@@ -1,6 +1,6 @@
 ﻿// Povećaj CACHE_VERSION pri svakom ažuriranju aplikacije.
 // SW kešira samo datoteke aplikacije; podaci (IndexedDB) se nikad ne diraju.
-const CACHE_VERSION = 'gym-v19';
+const CACHE_VERSION = 'gym-v20';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/theme.css', 'css/components.css',

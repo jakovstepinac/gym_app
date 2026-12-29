@@ -17,6 +17,8 @@ test('heavier weight is suggested only when every goal set was reached at the wo
   assert.equal(suggestKg([s(10, 60), s(10, 60)], goal), null);
   assert.equal(suggestKg([s(10, null), s(10, null), s(10, null)], goal), null); // bez kilaže
   assert.equal(suggestKg([s(10, 60)], null), null);
+  const one = { sets: 1, reps: 10 };
+  assert.deepEqual([suggestKg([s(10, 16)], one, 2), suggestKg([s(10, 7.5)], one, 2)], [18, 8]); // bučice
 });
 
 test('suggested fill raises only the working sets', () => {

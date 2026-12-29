@@ -467,3 +467,19 @@ body:has(.rest-bar) .screen { padding-bottom: calc(var(--safe-b) + 190px); }
 .rest-veil { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #000; color: #e8e8ec; font-size: min(76vw, 48vh); line-height: .92; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .rest-veil.over { background: var(--red); color: #fff; font-size: min(27vw, 48vh); }
 @media (orientation: landscape) { .rest-veil { flex-direction: row; gap: .22em; font-size: min(36vw, 88vh); } .rest-veil.over { font-size: min(27vw, 70vh); } }
+
+/* više vježbi istih mišića: špil kartica i lebdeći izbor */
+.card.stack { box-shadow: 0 7px 0 -3px #2b1a1d, 0 8px 0 -2px rgba(255,255,255,.12); }
+.card.stack.logged { box-shadow: 0 0 0 1.5px rgba(255,45,61,.7), 0 8px 0 -2px #4a1a20, 0 0 26px rgba(255,45,61,.25); }
+.sheet.island { top: calc(var(--safe-t) + 12px); bottom: calc(var(--safe-b) + 12px); left: 14px; right: 14px; margin: auto; height: fit-content; max-width: 460px; animation-name: island-in; transition: opacity .2s; }
+.sheet.island.closing { animation-name: island-out; }
+@keyframes island-in { from { opacity: 0; transform: scale(.82); } }
+@keyframes island-out { to { opacity: 0; transform: scale(.9); } }
+.island .sheet-scroll { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 3px; max-height: max(130px, calc(100dvh - 250px)); }
+body:has(.rest-bar) .sheet.island { top: calc(var(--safe-t) + 84px); }
+body:has(.rest-bar) .island .sheet-scroll { max-height: max(130px, calc(100dvh - 320px)); }
+.island [data-close] { width: 100%; margin-top: 14px; }
+.sheet.island:has(~ .sheet:not(.closing)) { opacity: 0; pointer-events: none; } /* dok se upisuju serije */
+.sheet-backdrop ~ .sheet-backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.island .card { aspect-ratio: 1 / 1.22; }
+.island .card .name { font-size: 14px; }

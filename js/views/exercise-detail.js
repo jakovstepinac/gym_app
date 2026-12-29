@@ -30,7 +30,7 @@ export async function openExerciseDetail(ex, { onClose, stacked } = {}) {
   let weights, workouts, pair;
   try {
     [weights, workouts] = await Promise.all([getWeights(ex.id), db.getAll('workouts')]);
-    pair = await loadWorking(ex.id, workouts);
+    pair = await loadWorking(ex, workouts);
   } finally { opening = false; }
   const anim = POSES[ex.animation];
   const s = openScreen();
@@ -62,12 +62,12 @@ export async function openExerciseDetail(ex, { onClose, stacked } = {}) {
   let stopAnim = () => {};
   const startT = setTimeout(() => { if (anim) stopAnim = animateStickman(c.querySelector('.stage svg'), anim); }, 380);
   if (anim) drawStickman(c.querySelector('.stage svg'), anim, 0); // odmah nacrtaj prvi položaj
-  s.onClose(() => { clearTimeout(startT); stopAnim(); onClose?.(); });
+  s.onClose(all => { clearTimeout(startT); stopAnim(); onClose?.(all); });
   const history = async () => renderHistory(c, exerciseHistory(ex.id, await getWeights(ex.id), workouts), removeWeight);
   async function removeWeight(id) {
     if (!await confirmDialog('Obrisati ovu upisanu težinu?', { ok: 'Obriši', danger: true })) return;
     await db.delete('weights', id);
-    paintPair(pill, await loadWorking(ex.id, workouts));
+    paintPair(pill, await loadWorking(ex, workouts));
     await history();
     toast('Težina obrisana');
   }
@@ -97,7 +97,7 @@ export async function openExerciseDetail(ex, { onClose, stacked } = {}) {
   paintPair(pill, pair);
   pill.addEventListener('click', async () => {
     if (!await openWeightSheet(ex)) return;
-    paintPair(pill, await loadWorking(ex.id, workouts));
+    paintPair(pill, await loadWorking(ex, workouts));
     await history();
   });
 

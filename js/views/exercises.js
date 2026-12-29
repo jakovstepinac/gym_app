@@ -1,7 +1,10 @@
 import { db } from '../db.js';
 import { BUILTIN_EXERCISES } from '../data/builtin-exercises.js';
-import { mergeExercises, groupExercises, CATEGORIES } from '../logic/exercises.js';
+import { mergeExercises, groupExercises, stackVariants, CATEGORIES } from '../logic/exercises.js';
 import { seedWeights } from '../logic/weights.js';
+import { plural } from '../logic/workouts.js';
+import { openSheet } from './sheet.js';
+import { isScreenOpen } from './screen.js';
 import { POSES } from '../anim/poses.js';
 import { drawStickman } from '../anim/stickman.js';
 import { openWeightSheet, loadWorking, paintPair } from './weight-sheet.js';
@@ -49,6 +52,27 @@ export function exerciseCard(ex, i) {
   return { card, pill };
 }
 
+/** Kartica za više vježbi istih mišića: iza nje viri "špil". */
+export function stackCard(stack, i) {
+  const made = exerciseCard(stack, i);
+  made.card.classList.add('stack');
+  made.card.setAttribute('aria-label', `${stack.name}: ${stackText(stack)}`);
+  return made;
+}
+export const stackText = ({ variants: { length: n } }) => `${n} ${plural(n, 'vježba', 'vježbe', 'vježbi')}`;
+
+/** Lebdeći prozor s vježbama iz jedne kartice; makeCard(ex, i, island) vraća element kartice. */
+export function openIsland(stack, makeCard) {
+  if (document.querySelector('.sheet:not(.closing)')) return; // brzi dvostruki dodir
+  const box = document.createElement('div');
+  box.innerHTML = '<h3></h3><p class="sheet-note">Rade iste mišiće. Odaberi jednu ili napravi više njih.</p><div class="grid sheet-scroll"></div><button class="btn ghost glass press" data-close>Zatvori</button>';
+  box.querySelector('h3').textContent = stack.name;
+  const island = openSheet(box);
+  island.el.classList.add('island');
+  box.querySelector('.grid').append(...stack.variants.map((ex, i) => makeCard(ex, i, island)));
+  box.querySelector('[data-close]').addEventListener('click', island.close);
+}
+
 /** PUSH/PULL/LEGS prekidač. onPick(cat) se zove pri promjeni. */
 export function segmented(current, onPick) {
   const el = document.createElement('div');
@@ -89,7 +113,7 @@ export function replayCascade(el) {
 
 async function kgMap(groups) {
   const all = groups.flatMap(g => g.items), workouts = await db.getAll('workouts');
-  return new Map(await Promise.all(all.map(async e => [e.id, await loadWorking(e.id, workouts)])));
+  return new Map(await Promise.all(all.map(async e => [e.id, await loadWorking(e, workouts)])));
 }
 
 export async function render(c) {
@@ -105,19 +129,34 @@ export async function render(c) {
 let fills = 0;
 async function fillCategory(animate = false) {
   const mine = ++fills;
-  const groups = groupExercises(await getExercises(), category);
-  const kgs = await kgMap(groups);
-  if (mine !== fills) return; // u međuvremenu je odabrana druga skupina
+  const plain = groupExercises(await getExercises(), category);
+  const kgs = await kgMap(plain);
+  if (mine !== fills) return null; // u međuvremenu je odabrana druga skupina
+  const groups = stackVariants(plain);
   const el = container.querySelector('.groups');
   if (animate) replayCascade(el);
-  const n = groupedGrid(el, groups, (ex, i) => {
+  const single = (ex, i, onOpen) => {
     const { card, pill } = exerciseCard(ex, i);
     paintPair(pill, kgs.get(ex.id));
     pill.addEventListener('click', async e => {
       e.stopPropagation();
-      if (await openWeightSheet(ex)) paintPair(pill, await loadWorking(ex.id));
+      if (!await openWeightSheet(ex)) return;
+      kgs.set(ex.id, await loadWorking(ex));
+      paintPair(pill, kgs.get(ex.id));
     });
-    card.addEventListener('click', () => openExerciseDetail(ex, { onClose: () => fillCategory() }));
+    card.addEventListener('click', onOpen ?? (() => openExerciseDetail(ex, { onClose: () => fillCategory() })));
+    return card;
+  };
+  const openStack = stack => openIsland(stack, (ex, i, island) => single(ex, i, async () => {
+    await openExerciseDetail(ex, { onClose: all => backToStack(stack.id, all) });
+    island.close();
+  }));
+  const n = groupedGrid(el, groups, (item, i) => {
+    if (!item.variants) return single(item, i);
+    const { card, pill } = stackCard(item, i);
+    pill.classList.add('empty');
+    pill.textContent = stackText(item);
+    card.addEventListener('click', () => openStack(item));
     return card;
   });
   const add = document.createElement('button');
@@ -128,6 +167,16 @@ async function fillCategory(animate = false) {
   const addGrid = Object.assign(document.createElement('div'), { className: 'grid add-grid' });
   addGrid.append(add);
   el.append(addGrid);
+  return id => {
+    const stack = groups.flatMap(g => g.items).find(x => x.id === id && x.variants);
+    if (stack) openStack(stack);
+  };
+}
+
+/** Iz vježbe natrag u izbor iz kojeg je otvorena (osim ako se mijenja tab). */
+async function backToStack(id, all) {
+  const [reopen] = await Promise.all([fillCategory(), new Promise(r => setTimeout(r, 300))]); // ekran prvo odklizne
+  if (!all && !isScreenOpen() && document.querySelector('.tab.active')?.dataset.tab === 'exercises') reopen?.(id);
 }
 
 /** Osvježi kartice (npr. nakon vraćanja backupa). */

@@ -20,6 +20,18 @@ export function groupExercises(merged, category) {
     .filter(g => g.items.length);
 }
 
+/** Vježbe s istim `variant` spoji u jednu stavku { id, name, animation, variants } na mjestu prve; sama vježba ostaje kakva je. */
+export function stackVariants(groups) {
+  const by = new Map();
+  for (const e of groups.flatMap(g => g.items)) if (e.variant) by.set(e.variant, [...(by.get(e.variant) ?? []), e]);
+  const place = e => {
+    const v = by.get(e.variant);
+    if (!v || v.length < 2) return [e];
+    return v[0] === e ? [{ id: `skup-${normalizeName(e.variant)}`, name: e.variant, animation: v.find(x => x.animation)?.animation, variants: v }] : [];
+  };
+  return groups.map(g => ({ ...g, items: g.items.flatMap(place) })).filter(g => g.items.length);
+}
+
 export function normalizeName(name) {
   return String(name ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 }

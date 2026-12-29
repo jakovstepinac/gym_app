@@ -1,7 +1,25 @@
 // Vježbe iz koda (redoslijed = redoslijed na ekranu). kg = početna težina (null = prazno).
 // Isti naziv kao korisnikova vježba => spoji se s njom (njen id i težine ostaju).
-const ex = (id, name, category, group, kg, instructions, mistakes) =>
-  ({ id, name, category, group, kg, animation: id, instructions, mistakes });
+// Vježbe za iste mišiće dijele jednu karticu; dodir otvara izbor.
+const VARIANTS = {
+  'Potisak za prsa': ['push-masina', 'bench-bucice'],
+  'Bočno rame': ['lateral-raise', 'bocno-vucenje-kabla'],
+  'Triceps, potisak dolje': ['pushdown', 'jednorucni-pushdown'],
+  'Povlačenje odozgo': ['vertical-traction', 'lat-pulldown'],
+  Veslanje: ['low-row', 'jednorucno-vucenje', 'veslanje-bucica'],
+  'Stražnje rame': ['back-fly', 'face-pull'],
+  Biceps: ['arm-curl', 'cable-curl', 'curl-kroz-noge', 'curl-bucice'],
+  'Podlaktica i biceps': ['hammer-curl', 'obrnuti-cable-curl'],
+  'Čučanj i iskorak': ['cucanj-sprava', 'iskoraci'],
+  Listovi: ['listovi', 'rotary-calf'],
+};
+const variantOf = id => Object.keys(VARIANTS).find(name => VARIANTS[name].includes(id));
+const DUMBBELLS = ['bench-bucice', 'lateral-raise', 'iskoraci', 'veslanje-bucica', 'hammer-curl', 'curl-bucice', 'y-podizanje', 'veslanje-bucicom'];
+const ex = (id, name, category, group, kg, instructions, mistakes) => ({
+  id, name, category, group, kg, animation: id, instructions, mistakes,
+  ...(variantOf(id) && { variant: variantOf(id) }),
+  ...(DUMBBELLS.includes(id) && { step: 2 }), // korak kilaže
+});
 const timed = e => ({ ...e, unit: 's' }); // izdržaj: upisuju se sekunde
 
 export const BUILTIN_EXERCISES = [
